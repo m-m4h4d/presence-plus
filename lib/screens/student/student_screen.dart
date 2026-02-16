@@ -314,14 +314,17 @@ class _StudentScreenState extends State<StudentScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final screenHeight = MediaQuery.of(context).size.height;
+    final screenWidth = MediaQuery.of(context).size.width;
+    
     return Scaffold(
       backgroundColor: Colors.grey[50],
       appBar: AppBar(
-        title: const Text(
+        title: Text(
           'Presence+ - Student',
           style: TextStyle(
             fontWeight: FontWeight.bold,
-            fontSize: 18,
+            fontSize: screenWidth * 0.045,
           ),
         ),
         backgroundColor: Colors.indigo[600],
@@ -335,14 +338,19 @@ class _StudentScreenState extends State<StudentScreen> {
           ),
         ],
       ),
-      body: SingleChildScrollView(
-        padding: const EdgeInsets.all(20),
-        child: Column(
-          children: [
+      body: LayoutBuilder(
+        builder: (context, constraints) {
+          return SingleChildScrollView(
+            padding: EdgeInsets.symmetric(
+              horizontal: screenWidth * 0.05,
+              vertical: 16,
+            ),
+            child: Column(
+              children: [
             // Status Card (simplified, no animations)
             Container(
               width: double.infinity,
-              padding: const EdgeInsets.all(32),
+              padding: EdgeInsets.all(screenWidth * 0.08),
               decoration: BoxDecoration(
                 gradient: LinearGradient(
                   colors: isAdvertising 
@@ -364,51 +372,55 @@ class _StudentScreenState extends State<StudentScreen> {
                 children: [
                   // Broadcasting Icon (no animation)
                   Container(
-                    padding: const EdgeInsets.all(16),
+                    padding: EdgeInsets.all(screenWidth * 0.04),
                     decoration: BoxDecoration(
                       color: Colors.white.withOpacity(0.2),
                       shape: BoxShape.circle,
                     ),
                     child: Icon(
                       isAdvertising ? Icons.broadcast_on_personal : Icons.bluetooth_disabled,
-                      size: 64,
+                      size: screenWidth * 0.16,
                       color: Colors.white,
                     ),
                   ),
-                  const SizedBox(height: 20),
+                  SizedBox(height: 12),
                   Text(
                     isAdvertising ? 'DEVICE DISCOVERABLE' : 'READY TO BE DISCOVERED',
-                    style: const TextStyle(
+                    style: TextStyle(
                       color: Colors.white,
-                      fontSize: 20,
+                      fontSize: screenWidth * 0.05,
                       fontWeight: FontWeight.bold,
                       letterSpacing: 1.2,
                     ),
+                    textAlign: TextAlign.center,
                   ),
-                  const SizedBox(height: 8),
+                  SizedBox(height: 8),
                   Text(
                     isAdvertising 
                         ? 'Your device can be found by teachers\nMake sure Bluetooth is discoverable!'
                         : 'Enable discoverable mode to be found',
-                    style: const TextStyle(
+                    style: TextStyle(
                       color: Colors.white70,
-                      fontSize: 16,
+                      fontSize: screenWidth * 0.04,
                     ),
                     textAlign: TextAlign.center,
                   ),
                   if (isAdvertising && _connectionAttempts > 0) ...[
-                    const SizedBox(height: 12),
+                    SizedBox(height: 8),
                     Container(
-                      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+                      padding: EdgeInsets.symmetric(
+                        horizontal: screenWidth * 0.03,
+                        vertical: 6,
+                      ),
                       decoration: BoxDecoration(
                         color: Colors.white.withOpacity(0.2),
                         borderRadius: BorderRadius.circular(20),
                       ),
                       child: Text(
                         'Refreshed ${_connectionAttempts}x',
-                        style: const TextStyle(
+                        style: TextStyle(
                           color: Colors.white,
-                          fontSize: 12,
+                          fontSize: screenWidth * 0.03,
                           fontWeight: FontWeight.w500,
                         ),
                       ),
@@ -418,7 +430,7 @@ class _StudentScreenState extends State<StudentScreen> {
               ),
             ),
 
-                  const SizedBox(height: 32),
+                  SizedBox(height: 20),
 
                   // Bluetooth Status Card
                   _buildInfoCard(
@@ -428,13 +440,13 @@ class _StudentScreenState extends State<StudentScreen> {
                     color: bluetoothEnabled ? Colors.green : Colors.red,
                   ),
 
-                  const SizedBox(height: 24),
+                  SizedBox(height: 16),
 
                   // Connection Status Card
                   if (isAdvertising)
                     Container(
                       width: double.infinity,
-                      padding: const EdgeInsets.all(20),
+                      padding: EdgeInsets.all(screenWidth * 0.05),
                       decoration: BoxDecoration(
                         color: Colors.white,
                         borderRadius: BorderRadius.circular(16),
@@ -452,15 +464,15 @@ class _StudentScreenState extends State<StudentScreen> {
                           Row(
                             children: [
                               Container(
-                                padding: const EdgeInsets.all(8),
+                                padding: EdgeInsets.all(screenWidth * 0.02),
                                 decoration: BoxDecoration(
                                   color: Colors.green[100],
                                   shape: BoxShape.circle,
                                 ),
                                 child: Icon(Icons.wifi_tethering, color: Colors.green[600]),
                               ),
-                              const SizedBox(width: 12),
-                              const Expanded(
+                              SizedBox(width: screenWidth * 0.03),
+                              Expanded(
                                 child: Column(
                                   crossAxisAlignment: CrossAxisAlignment.start,
                                   children: [
@@ -468,30 +480,33 @@ class _StudentScreenState extends State<StudentScreen> {
                                       'Broadcasting Status',
                                       style: TextStyle(
                                         fontWeight: FontWeight.bold,
-                                        fontSize: 16,
+                                        fontSize: screenWidth * 0.04,
                                       ),
                                     ),
                                     Text(
                                       'Your device is discoverable to teachers',
                                       style: TextStyle(
                                         color: Colors.grey,
-                                        fontSize: 14,
+                                        fontSize: screenWidth * 0.035,
                                       ),
                                     ),
                                   ],
                                 ),
                               ),
                               Container(
-                                padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+                                padding: EdgeInsets.symmetric(
+                                  horizontal: screenWidth * 0.03,
+                                  vertical: 6,
+                                ),
                                 decoration: BoxDecoration(
                                   color: Colors.green,
                                   borderRadius: BorderRadius.circular(20),
                                 ),
-                                child: const Text(
+                                child: Text(
                                   'ACTIVE',
                                   style: TextStyle(
                                     color: Colors.white,
-                                    fontSize: 12,
+                                    fontSize: screenWidth * 0.03,
                                     fontWeight: FontWeight.bold,
                                   ),
                                 ),
@@ -502,12 +517,12 @@ class _StudentScreenState extends State<StudentScreen> {
                       ),
                     ),
 
-                  const SizedBox(height: 32),
+                  SizedBox(height: 20),
 
                   // Main Action Button
                   Container(
                     width: double.infinity,
-                    height: 60,
+                    height: 56,
                     decoration: BoxDecoration(
                       borderRadius: BorderRadius.circular(16),
                       boxShadow: [
@@ -522,12 +537,12 @@ class _StudentScreenState extends State<StudentScreen> {
                       onPressed: isAdvertising ? _stopAdvertising : _startAdvertising,
                       icon: Icon(
                         isAdvertising ? Icons.stop_circle : Icons.play_circle_filled,
-                        size: 28,
+                        size: screenWidth * 0.07,
                       ),
                       label: Text(
                         isAdvertising ? 'Stop Broadcasting' : 'Start Broadcasting',
-                        style: const TextStyle(
-                          fontSize: 18,
+                        style: TextStyle(
+                          fontSize: screenWidth * 0.045,
                           fontWeight: FontWeight.bold,
                         ),
                       ),
@@ -542,7 +557,7 @@ class _StudentScreenState extends State<StudentScreen> {
                     ),
                   ),
 
-                  const SizedBox(height: 16),
+                  SizedBox(height: 16),
 
                   // Help Button
                   SizedBox(
@@ -550,12 +565,12 @@ class _StudentScreenState extends State<StudentScreen> {
                     child: OutlinedButton.icon(
                       onPressed: _showDiscoverabilityInstructions,
                       icon: const Icon(Icons.help_outline),
-                      label: const Text(
+                      label: Text(
                         'Need Help? Tap here',
-                        style: TextStyle(fontSize: 16),
+                        style: TextStyle(fontSize: screenWidth * 0.04),
                       ),
                       style: OutlinedButton.styleFrom(
-                        padding: const EdgeInsets.symmetric(vertical: 16),
+                        padding: EdgeInsets.symmetric(vertical: 16),
                         shape: RoundedRectangleBorder(
                           borderRadius: BorderRadius.circular(12),
                         ),
@@ -565,11 +580,11 @@ class _StudentScreenState extends State<StudentScreen> {
                     ),
                   ),
 
-                  const SizedBox(height: 32),
+                  SizedBox(height: 20),
 
                   // Quick Tips
                   Container(
-                    padding: const EdgeInsets.all(20),
+                    padding: EdgeInsets.all(screenWidth * 0.05),
                     decoration: BoxDecoration(
                       gradient: LinearGradient(
                         colors: [Colors.indigo[50]!, Colors.purple[50]!],
@@ -583,18 +598,18 @@ class _StudentScreenState extends State<StudentScreen> {
                         Row(
                           children: [
                             Icon(Icons.lightbulb, color: Colors.indigo[600]),
-                            const SizedBox(width: 8),
+                            SizedBox(width: screenWidth * 0.02),
                             Text(
                               'Quick Tips',
                               style: TextStyle(
                                 fontWeight: FontWeight.bold,
-                                fontSize: 16,
+                                fontSize: screenWidth * 0.04,
                                 color: Colors.indigo[800],
                               ),
                             ),
                           ],
                         ),
-                        const SizedBox(height: 12),
+                        SizedBox(height: 12),
                         _buildTip('Keep your phone close to the teacher\'s device'),
                         _buildTip('Make sure Bluetooth is enabled'),
                         _buildTip('Keep the app open during attendance'),
@@ -603,10 +618,11 @@ class _StudentScreenState extends State<StudentScreen> {
                     ),
                   ),
 
-                  const SizedBox(height: 20),
-            const SizedBox(height: 20),
-          ],
-        ),
+                  SizedBox(height: 16),
+              ],
+            ),
+          );
+        },
       ),
     );
   }
@@ -617,8 +633,10 @@ class _StudentScreenState extends State<StudentScreen> {
     required String value,
     required Color color,
   }) {
+    final screenWidth = MediaQuery.of(context).size.width;
+    
     return Container(
-      padding: const EdgeInsets.all(16),
+      padding: EdgeInsets.all(screenWidth * 0.04),
       decoration: BoxDecoration(
         color: Colors.white,
         borderRadius: BorderRadius.circular(12),
@@ -632,22 +650,22 @@ class _StudentScreenState extends State<StudentScreen> {
       ),
       child: Column(
         children: [
-          Icon(icon, color: color, size: 32),
-          const SizedBox(height: 8),
+          Icon(icon, color: color, size: screenWidth * 0.08),
+          SizedBox(height: screenWidth * 0.02),
           Text(
             title,
             style: TextStyle(
               color: Colors.grey[600],
-              fontSize: 12,
+              fontSize: screenWidth * 0.03,
               fontWeight: FontWeight.w500,
             ),
           ),
-          const SizedBox(height: 4),
+          SizedBox(height: screenWidth * 0.01),
           Text(
             value,
-            style: const TextStyle(
+            style: TextStyle(
               fontWeight: FontWeight.bold,
-              fontSize: 14,
+              fontSize: screenWidth * 0.035,
             ),
           ),
         ],
@@ -656,26 +674,28 @@ class _StudentScreenState extends State<StudentScreen> {
   }
 
   Widget _buildTip(String tip) {
+    final screenWidth = MediaQuery.of(context).size.width;
+    
     return Padding(
-      padding: const EdgeInsets.only(bottom: 8),
+      padding: EdgeInsets.only(bottom: screenWidth * 0.02),
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Container(
-            margin: const EdgeInsets.only(top: 6),
-            width: 6,
-            height: 6,
+            margin: EdgeInsets.only(top: screenWidth * 0.015),
+            width: screenWidth * 0.015,
+            height: screenWidth * 0.015,
             decoration: BoxDecoration(
               color: Colors.indigo[400],
               shape: BoxShape.circle,
             ),
           ),
-          const SizedBox(width: 12),
+          SizedBox(width: screenWidth * 0.03),
           Expanded(
             child: Text(
               tip,
               style: TextStyle(
-                fontSize: 14,
+                fontSize: screenWidth * 0.035,
                 color: Colors.indigo[700],
               ),
             ),
