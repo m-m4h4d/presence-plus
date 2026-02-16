@@ -1,6 +1,6 @@
 # bluetooth_attendance
 
-A new Flutter project.
+A new Flutter project. Presence+ - An Enhanced Bluetooth-Based Attendance System with ERP (Odoo) Integration. BS Computer Science Final Year Defense Project by Muhammad Mahad - 408576 and Muhammad Fahad - 405409 supervised by Dr. Muhammad Khuram Shahzad at School of Electrical Engineering & Computer Science (SEECS) - National University of Sciences and Technology (NUST).
 
 ## Getting Started
 

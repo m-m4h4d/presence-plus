@@ -2,9 +2,9 @@ import 'package:flutter/material.dart';
 import 'package:flutter_blue_plus/flutter_blue_plus.dart';
 import 'package:permission_handler/permission_handler.dart';
 import 'dart:async';
-import '../../models/student_device.dart';
-import '../../services/bluetooth_scanner_service.dart';
-import '../../services/database_service.dart';
+import '../../../models/student_device.dart';
+import '../../../services/bluetooth_scanner_service.dart';
+import '../../../services/database_service.dart';
 
 class TeacherScreen extends StatefulWidget {
   const TeacherScreen({super.key});
