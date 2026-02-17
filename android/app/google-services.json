@@ -1,0 +1,29 @@
+{
+  "project_info": {
+    "project_number": "181489165544",
+    "project_id": "presence-plus-ef90d",
+    "storage_bucket": "presence-plus-ef90d.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:181489165544:android:a2018b748643e856f6d55d",
+        "android_client_info": {
+          "package_name": "com.example.bluetooth_attendance"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyBN3dHPbg-w-0xIEtNG703hQK-BOmvLWpo"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}

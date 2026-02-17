@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
-import 'student/student_screen.dart';
-import 'teacher/teacher_screen.dart';
+import '../auth/student_login_screen.dart';
+import '../auth/teacher_login_screen.dart';
 
 class RoleSelectionScreen extends StatelessWidget {
   const RoleSelectionScreen({super.key});
@@ -101,7 +101,7 @@ class RoleSelectionScreen extends StatelessWidget {
                       onTap: () => Navigator.push(
                         context,
                         MaterialPageRoute(
-                            builder: (_) => const TeacherScreen()),
+                            builder: (_) => const TeacherLoginScreen()),
                       ),
                     ),
 
@@ -116,7 +116,7 @@ class RoleSelectionScreen extends StatelessWidget {
                       onTap: () => Navigator.push(
                         context,
                         MaterialPageRoute(
-                            builder: (_) => const StudentScreen()),
+                            builder: (_) => const StudentLoginScreen()),
                       ),
                     ),
                   ],

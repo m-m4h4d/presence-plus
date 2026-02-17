@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
 import '../../services/auth_service.dart';
-import '../teacher/teacher_screen.dart';
+import '../mobile/teacher/teacher_screen.dart';
 import 'teacher_signup_screen.dart';
 
 class TeacherLoginScreen extends StatefulWidget {

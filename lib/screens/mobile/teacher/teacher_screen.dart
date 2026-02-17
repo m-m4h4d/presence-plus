@@ -1,10 +1,13 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_blue_plus/flutter_blue_plus.dart';
 import 'package:permission_handler/permission_handler.dart';
 import 'dart:async';
 import '../../../models/student_device.dart';
 import '../../../services/bluetooth_scanner_service.dart';
 import '../../../services/database_service.dart';
+import '../../../services/auth_service.dart';
+import '../role_selection_screen.dart';
 
 class TeacherScreen extends StatefulWidget {
   const TeacherScreen({super.key});
@@ -507,6 +510,24 @@ class _TeacherScreenState extends State<TeacherScreen> {
     );
   }
 
+  Future<void> _logout() async {
+    final authService = AuthService();
+    await authService.signOut();
+    
+    if (mounted) {
+      Navigator.of(context).pushAndRemoveUntil(
+        MaterialPageRoute(builder: (_) => const RoleSelectionScreen()),
+        (route) => false,
+      );
+    }
+  }
+
+  Future<bool> _onWillPop() async {
+    // Close the app instead of going back to login
+    SystemNavigator.pop();
+    return false;
+  }
+
   Widget _buildHelpStep(String number, String instruction) {
     return Padding(
       padding: const EdgeInsets.only(bottom: 12),
@@ -545,30 +566,107 @@ class _TeacherScreenState extends State<TeacherScreen> {
 
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
-      backgroundColor: Colors.grey[50],
-      appBar: AppBar(
-        title: const Text(
-          'Presence+',
-          style: TextStyle(fontWeight: FontWeight.bold),
+    return PopScope(
+      canPop: false,
+      onPopInvokedWithResult: (didPop, result) async {
+        if (!didPop) {
+          await _onWillPop();
+        }
+      },
+      child: Scaffold(
+        backgroundColor: Colors.grey[50],
+        appBar: AppBar(
+          title: const Text(
+            'Presence+',
+            style: TextStyle(fontWeight: FontWeight.bold),
+          ),
+          backgroundColor: Colors.blue[600],
+          foregroundColor: Colors.white,
+          elevation: 2,
+          automaticallyImplyLeading: true,
+          leading: Builder(
+            builder: (context) => IconButton(
+              icon: const Icon(Icons.menu),
+              onPressed: () => Scaffold.of(context).openDrawer(),
+              tooltip: 'Menu',
+            ),
+          ),
+          actions: [
+            IconButton(
+              icon: const Icon(Icons.help_outline),
+              onPressed: _showHelpDialog,
+              tooltip: 'Help',
+            ),
+            IconButton(
+              icon: Icon(isScanning ? Icons.stop : Icons.refresh),
+              onPressed: isScanning ? _stopScanning : _startScanning,
+              tooltip: isScanning ? 'Stop Scanning' : 'Refresh Scan',
+            ),
+          ],
         ),
-        backgroundColor: Colors.blue[600],
-        foregroundColor: Colors.white,
-        elevation: 2,
-        actions: [
-          IconButton(
-            icon: const Icon(Icons.help_outline),
-            onPressed: _showHelpDialog,
-            tooltip: 'Help',
+        drawer: Drawer(
+          child: ListView(
+            padding: EdgeInsets.zero,
+            children: [
+              DrawerHeader(
+                decoration: BoxDecoration(
+                  gradient: LinearGradient(
+                    colors: [Colors.blue[600]!, Colors.blue[400]!],
+                    begin: Alignment.topLeft,
+                    end: Alignment.bottomRight,
+                  ),
+                ),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  mainAxisAlignment: MainAxisAlignment.end,
+                  children: [
+                    const Icon(
+                      Icons.school,
+                      size: 48,
+                      color: Colors.white,
+                    ),
+                    const SizedBox(height: 8),
+                    const Text(
+                      'Teacher',
+                      style: TextStyle(
+                        color: Colors.white,
+                        fontSize: 24,
+                        fontWeight: FontWeight.bold,
+                      ),
+                    ),
+                    Text(
+                      AuthService().currentUser?.email ?? '',
+                      style: const TextStyle(
+                        color: Colors.white70,
+                        fontSize: 14,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              ListTile(
+                leading: const Icon(Icons.home),
+                title: const Text('Home'),
+                onTap: () {
+                  Navigator.pop(context);
+                },
+              ),
+              const Divider(),
+              ListTile(
+                leading: const Icon(Icons.logout, color: Colors.red),
+                title: const Text(
+                  'Logout',
+                  style: TextStyle(color: Colors.red),
+                ),
+                onTap: () {
+                  Navigator.pop(context);
+                  _logout();
+                },
+              ),
+            ],
           ),
-          IconButton(
-            icon: Icon(isScanning ? Icons.stop : Icons.refresh),
-            onPressed: isScanning ? _stopScanning : _startScanning,
-            tooltip: isScanning ? 'Stop Scanning' : 'Refresh Scan',
-          ),
-        ],
-      ),
-      body: Column(
+        ),
+        body: Column(
         children: [
           // Status Card
           Container(
@@ -838,6 +936,7 @@ class _TeacherScreenState extends State<TeacherScreen> {
             foregroundColor: Colors.white,
           ),
         ],
+      ),
       ),
     );
   }
