@@ -13,6 +13,7 @@ class MainActivity : FlutterActivity() {
     private val ADVERTISER_CHANNEL = "ble_advertiser"
     private val BLUETOOTH_CHANNEL = "com.example.bluetooth_attendance/bluetooth"
     private val TAG = "MainActivity"
+    private val CHANNEL = "ble_advertiser"
     private var advertiser: BluetoothLeAdvertiser? = null
     private var advertiseCallback: AdvertiseCallback? = null
 

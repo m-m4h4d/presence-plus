@@ -5,11 +5,8 @@ import 'package:permission_handler/permission_handler.dart';
 import 'dart:async';
 import '../../../services/auth_service.dart';
 import '../../../services/student_profile_service.dart';
-import '../../../services/universal_ble_service.dart';
 import '../../../models/student_profile.dart';
 import '../role_selection_screen.dart';
-import 'student_profile_setup_screen.dart';
-import 'enroll_class_screen.dart';
 
 class StudentScreen extends StatefulWidget {
   const StudentScreen({super.key});
@@ -21,13 +18,12 @@ class StudentScreen extends StatefulWidget {
 class _StudentScreenState extends State<StudentScreen> {
   bool isAdvertising = false;
   bool bluetoothEnabled = false;
-  StudentProfile? _profile;
-  bool _profileLoading = true;
+  Timer? _advertisingTimer;
+  int _connectionAttempts = 0;
 
   @override
   void initState() {
     super.initState();
-    _checkProfile();
     _checkBluetoothState();
   }
 
@@ -37,27 +33,9 @@ class _StudentScreenState extends State<StudentScreen> {
     super.dispose();
   }
 
-  Future<void> _checkProfile() async {
-    final user = AuthService().currentUser;
-    if (user != null) {
-      final profile = await StudentProfileService().getProfile(user.uid);
-      setState(() {
-        _profile = profile;
-        _profileLoading = false;
-      });
-      
-      if (profile == null && mounted) {
-        Navigator.pushReplacement(
-          context,
-          MaterialPageRoute(builder: (_) => const StudentProfileSetupScreen()),
-        );
-      }
-    }
-  }
-
   Future<void> _checkBluetoothState() async {
     try {
-      final state = await UniversalBleService.getBluetoothAvailability();
+      final state = await FlutterBluePlus.adapterState.first;
       setState(() {
         bluetoothEnabled = state == AvailabilityState.poweredOn;
       });
@@ -68,17 +46,24 @@ class _StudentScreenState extends State<StudentScreen> {
 
   Future<void> _enableBluetooth() async {
     try {
-      await UniversalBleService.enableBluetooth();
-      await Future.delayed(const Duration(seconds: 2));
-      await _checkBluetoothState();
-      
-      if (bluetoothEnabled && mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(
-            content: Text('Bluetooth enabled!'),
-            backgroundColor: Colors.green,
-          ),
-        );
+      if (Platform.isAndroid) {
+        // Request to turn on Bluetooth
+        await FlutterBluePlus.turnOn();
+        
+        // Wait a bit for Bluetooth to turn on
+        await Future.delayed(const Duration(seconds: 2));
+        
+        // Check state again
+        await _checkBluetoothState();
+        
+        if (bluetoothEnabled && mounted) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            const SnackBar(
+              content: Text('Bluetooth enabled!'),
+              backgroundColor: Colors.green,
+            ),
+          );
+        }
       }
     } catch (e) {
       if (mounted) {
@@ -117,9 +102,11 @@ class _StudentScreenState extends State<StudentScreen> {
   Future<void> _startAdvertising() async {
     await _requestPermissions();
     
+    // Check Bluetooth state first
     await _checkBluetoothState();
     
     if (!bluetoothEnabled) {
+      // Try to enable Bluetooth automatically
       final shouldEnable = await showDialog<bool>(
         context: context,
         builder: (context) => AlertDialog(
@@ -150,6 +137,8 @@ class _StudentScreenState extends State<StudentScreen> {
 
       if (shouldEnable == true) {
         await _enableBluetooth();
+        
+        // Check again after enabling
         await _checkBluetoothState();
         
         if (!bluetoothEnabled) {
@@ -177,9 +166,20 @@ class _StudentScreenState extends State<StudentScreen> {
       // Start BLE advertising using native implementation
       await UniversalBleService.startAdvertising(user.uid);
 
-      setState(() {
-        isAdvertising = true;
-      });
+    setState(() {
+      isAdvertising = true;
+      _connectionAttempts = 0;
+    });
+
+    // Start multiple broadcasting methods
+    _startMultipleAdvertising();
+
+    // Auto-refresh discoverability every 4 minutes
+    _advertisingTimer = Timer.periodic(const Duration(minutes: 4), (timer) {
+      if (isAdvertising) {
+        _refreshDiscoverability();
+      }
+    });
 
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
@@ -209,29 +209,159 @@ class _StudentScreenState extends State<StudentScreen> {
   }
 
   Future<void> _stopAdvertising() async {
-    try {
-      await UniversalBleService.stopAdvertising();
-      setState(() {
-        isAdvertising = false;
-      });
+    setState(() {
+      isAdvertising = false;
+    });
 
-      if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(
-            content: Row(
-              children: [
-                Icon(Icons.stop, color: Colors.white),
-                SizedBox(width: 8),
-                Text('Stopped broadcasting'),
-              ],
-            ),
-            backgroundColor: Colors.orange,
-          ),
-        );
-      }
+    // Cancel timers
+    _advertisingTimer?.cancel();
+
+    try {
+      await FlutterBluePlus.stopScan();
     } catch (e) {
-      print('Error stopping advertising: $e');
+      print('Error stopping scan: $e');
     }
+
+    if (mounted) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Row(
+            children: [
+              const Icon(Icons.stop, color: Colors.white),
+              const SizedBox(width: 8),
+              const Text('Stopped broadcasting'),
+            ],
+          ),
+          backgroundColor: Colors.orange,
+        ),
+      );
+    }
+  }
+
+  void _showDiscoverabilityInstructions() {
+    showDialog(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: Row(
+          children: [
+            Icon(Icons.bluetooth, color: Colors.blue[600]),
+            const SizedBox(width: 8),
+            const Text('Make Device Discoverable'),
+          ],
+        ),
+        content: SingleChildScrollView(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Container(
+                padding: const EdgeInsets.all(12),
+                decoration: BoxDecoration(
+                  color: Colors.blue[50],
+                  borderRadius: BorderRadius.circular(8),
+                  border: Border.all(color: Colors.blue[200]!),
+                ),
+                child: const Text(
+                  'IMPORTANT: Your device must be discoverable for teachers to detect you!',
+                  style: TextStyle(fontWeight: FontWeight.bold),
+                ),
+              ),
+              const SizedBox(height: 16),
+              const Text(
+                'Follow these steps:',
+                style: TextStyle(fontWeight: FontWeight.w600, fontSize: 16),
+              ),
+              const SizedBox(height: 12),
+              _buildInstructionStep('1', 'Open Settings app on your phone'),
+              _buildInstructionStep('2', 'Tap "Bluetooth" or "Connected devices"'),
+              _buildInstructionStep('3', 'Turn ON Bluetooth if it\'s off'),
+              _buildInstructionStep('4', 'Tap your device name at the top OR look for "Discoverable" option'),
+              _buildInstructionStep('5', 'Enable "Make device discoverable" or "Visible to other devices"'),
+              _buildInstructionStep('6', 'Keep this setting ON while using the app'),
+              const SizedBox(height: 16),
+              Container(
+                padding: const EdgeInsets.all(12),
+                decoration: BoxDecoration(
+                  color: Colors.orange[50],
+                  borderRadius: BorderRadius.circular(8),
+                  border: Border.all(color: Colors.orange[200]!),
+                ),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Row(
+                      children: [
+                        Icon(Icons.timer, color: Colors.orange[600], size: 20),
+                        const SizedBox(width: 8),
+                        const Text(
+                          'Time Limit',
+                          style: TextStyle(fontWeight: FontWeight.bold),
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: 4),
+                    const Text('Device will be discoverable for 2-5 minutes. You may need to repeat this process.'),
+                  ],
+                ),
+              ),
+            ],
+          ),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context),
+            child: const Text('Cancel'),
+          ),
+          ElevatedButton(
+            onPressed: () {
+              Navigator.pop(context);
+              // You could add logic here to open Bluetooth settings directly
+            },
+            style: ElevatedButton.styleFrom(
+              backgroundColor: Colors.blue[600],
+              foregroundColor: Colors.white,
+            ),
+            child: const Text('Got it!'),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildInstructionStep(String number, String instruction) {
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 8),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Container(
+            width: 24,
+            height: 24,
+            decoration: BoxDecoration(
+              color: Colors.blue[600],
+              shape: BoxShape.circle,
+            ),
+            child: Center(
+              child: Text(
+                number,
+                style: const TextStyle(
+                  color: Colors.white,
+                  fontWeight: FontWeight.bold,
+                  fontSize: 12,
+                ),
+              ),
+            ),
+          ),
+          const SizedBox(width: 12),
+          Expanded(
+            child: Text(
+              instruction,
+              style: const TextStyle(fontSize: 14),
+            ),
+          ),
+        ],
+      ),
+    );
   }
 
   Future<void> _logout() async {
@@ -274,6 +404,8 @@ class _StudentScreenState extends State<StudentScreen> {
             _buildProfileRow('Roll Number', _profile!.rollNumber),
             const SizedBox(height: 12),
             _buildProfileRow('Email', _profile!.email),
+            const SizedBox(height: 12),
+            _buildProfileRow('Bluetooth ID', _profile!.bluetoothDeviceId),
           ],
         ),
         actions: [
@@ -307,65 +439,6 @@ class _StudentScreenState extends State<StudentScreen> {
           ),
         ),
       ],
-    );
-  }
-
-  Widget _buildInfoCard({
-    required IconData icon,
-    required String title,
-    required String value,
-    required Color color,
-  }) {
-    return Container(
-      width: double.infinity,
-      padding: const EdgeInsets.all(16),
-      decoration: BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.circular(12),
-        boxShadow: [
-          BoxShadow(
-            color: Colors.grey.withOpacity(0.1),
-            blurRadius: 10,
-            offset: const Offset(0, 4),
-          ),
-        ],
-      ),
-      child: Row(
-        children: [
-          Container(
-            padding: const EdgeInsets.all(12),
-            decoration: BoxDecoration(
-              color: color.withOpacity(0.1),
-              shape: BoxShape.circle,
-            ),
-            child: Icon(icon, color: color, size: 28),
-          ),
-          const SizedBox(width: 16),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  title,
-                  style: TextStyle(
-                    fontSize: 12,
-                    color: Colors.grey[600],
-                  ),
-                ),
-                const SizedBox(height: 4),
-                Text(
-                  value,
-                  style: TextStyle(
-                    fontSize: 18,
-                    fontWeight: FontWeight.bold,
-                    color: color,
-                  ),
-                ),
-              ],
-            ),
-          ),
-        ],
-      ),
     );
   }
 
@@ -425,9 +498,9 @@ class _StudentScreenState extends State<StudentScreen> {
                       color: Colors.white,
                     ),
                     const SizedBox(height: 8),
-                    Text(
-                      _profile?.name ?? 'Student',
-                      style: const TextStyle(
+                    const Text(
+                      'Student',
+                      style: TextStyle(
                         color: Colors.white,
                         fontSize: 24,
                         fontWeight: FontWeight.bold,
@@ -448,27 +521,6 @@ class _StudentScreenState extends State<StudentScreen> {
                 title: const Text('Home'),
                 onTap: () {
                   Navigator.pop(context);
-                },
-              ),
-              ListTile(
-                leading: const Icon(Icons.class_),
-                title: const Text('Enroll in Classes'),
-                onTap: () {
-                  Navigator.pop(context);
-                  Navigator.push(
-                    context,
-                    MaterialPageRoute(builder: (_) => const EnrollClassScreen()),
-                  );
-                },
-              ),
-              ListTile(
-                leading: const Icon(Icons.person),
-                title: const Text('My Profile'),
-                onTap: () {
-                  Navigator.pop(context);
-                  if (_profile != null) {
-                    _showProfileDialog();
-                  }
                 },
               ),
               const Divider(),
