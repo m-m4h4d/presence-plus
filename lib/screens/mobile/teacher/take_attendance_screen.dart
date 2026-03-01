@@ -1,5 +1,5 @@
 import 'package:flutter/material.dart';
-import 'package:flutter_blue_plus/flutter_blue_plus.dart';
+import 'package:universal_ble/universal_ble.dart';
 import 'package:permission_handler/permission_handler.dart';
 import 'dart:async';
 import '../../../models/class_model.dart';
@@ -7,6 +7,7 @@ import '../../../models/student_profile.dart';
 import '../../../models/attendance_record.dart';
 import '../../../services/class_service.dart';
 import '../../../services/attendance_service.dart';
+import '../../../services/universal_ble_service.dart';
 import 'attendance_summary_screen.dart';
 
 class TakeAttendanceScreen extends StatefulWidget {
@@ -24,8 +25,7 @@ class _TakeAttendanceScreenState extends State<TakeAttendanceScreen> {
   bool _isLoading = true;
   bool _isScanning = false;
   String? _sessionId;
-  StreamSubscription? _scanSubscription;
-  Set<String> _detectedMacs = {};
+  Set<String> _detectedStudentIds = {};
 
   @override
   void initState() {
@@ -42,7 +42,6 @@ class _TakeAttendanceScreenState extends State<TakeAttendanceScreen> {
   Future<void> _loadStudentsAndCreateSession() async {
     setState(() => _isLoading = true);
     try {
-      // Load enrolled students
       final students = await ClassService().getEnrolledStudents(widget.classModel.id);
       
       if (students.isEmpty) {
@@ -55,8 +54,6 @@ class _TakeAttendanceScreenState extends State<TakeAttendanceScreen> {
         return;
       }
 
-      // Create attendance session
-      final user = await ClassService().getClassById(widget.classModel.id);
       final sessionId = await AttendanceService().createSession(
         classId: widget.classModel.id,
         className: widget.classModel.className,
@@ -66,7 +63,6 @@ class _TakeAttendanceScreenState extends State<TakeAttendanceScreen> {
         students: students,
       );
 
-      // Load attendance records
       final records = await AttendanceService().getSessionRecords(sessionId);
 
       setState(() {
@@ -85,13 +81,25 @@ class _TakeAttendanceScreenState extends State<TakeAttendanceScreen> {
     }
   }
 
+  void _onStudentDetected(int hash, int rssi) {
+    print('Student detected with hash: $hash, RSSI: $rssi');
+    
+    // Check if this hash matches any enrolled student
+    for (var record in _attendanceRecords) {
+      if (record.status == 'absent' && UniversalBleService.matchesHash(record.studentId, hash)) {
+        print('MATCH FOUND! Marking ${record.studentName} present');
+        _markStudentPresent(record.studentId, 'auto');
+        _detectedStudentIds.add(record.studentId);
+        break;
+      }
+    }
+  }
+
   Future<void> _startScanning() async {
-    // Check Bluetooth state first
-    final adapterState = await FlutterBluePlus.adapterState.first;
-    final isBluetoothOn = adapterState == BluetoothAdapterState.on;
+    final state = await UniversalBleService.getBluetoothAvailability();
+    final isBluetoothOn = state == AvailabilityState.poweredOn;
     
     if (!isBluetoothOn) {
-      // Show dialog to enable Bluetooth
       final shouldEnable = await showDialog<bool>(
         context: context,
         builder: (context) => AlertDialog(
@@ -122,13 +130,11 @@ class _TakeAttendanceScreenState extends State<TakeAttendanceScreen> {
 
       if (shouldEnable == true) {
         try {
-          // Try to enable Bluetooth
-          await FlutterBluePlus.turnOn();
+          await UniversalBleService.enableBluetooth();
           await Future.delayed(const Duration(seconds: 2));
           
-          // Check if it's on now
-          final newState = await FlutterBluePlus.adapterState.first;
-          if (newState != BluetoothAdapterState.on) {
+          final newState = await UniversalBleService.getBluetoothAvailability();
+          if (newState != AvailabilityState.poweredOn) {
             if (mounted) {
               ScaffoldMessenger.of(context).showSnackBar(
                 const SnackBar(
@@ -164,62 +170,80 @@ class _TakeAttendanceScreenState extends State<TakeAttendanceScreen> {
       }
     }
     
-    // Request permissions
-    final permissions = [
-      Permission.bluetooth,
-      Permission.bluetoothScan,
-      Permission.bluetoothConnect,
-      Permission.location,
-    ];
-
-    for (var permission in permissions) {
-      if (await permission.isDenied) {
-        final status = await permission.request();
-        if (!status.isGranted) {
-          if (mounted) {
-            ScaffoldMessenger.of(context).showSnackBar(
-              const SnackBar(content: Text('Bluetooth permissions required')),
-            );
-          }
-          return;
-        }
-      }
+    // Request permissions - don't block if some are already granted
+    try {
+      await [
+        Permission.bluetoothScan,
+        Permission.bluetoothConnect,
+        Permission.location,
+      ].request();
+    } catch (e) {
+      print('Permission request error: $e');
     }
 
     setState(() {
       _isScanning = true;
-      _detectedMacs.clear();
+      _detectedStudentIds.clear();
     });
 
     try {
-      // Start scanning
-      await FlutterBluePlus.startScan(
-        timeout: const Duration(seconds: 30),
-        androidUsesFineLocation: true,
-      );
-
-      // Listen to scan results
-      _scanSubscription = FlutterBluePlus.scanResults.listen((results) {
-        for (var result in results) {
-          final mac = result.device.remoteId.toString().toUpperCase();
+      // Start scanning with universal_ble
+      UniversalBle.onScanResult = (bleDevice) {
+        try {
+          print('Detected device: ${bleDevice.deviceId}');
+          print('  RSSI: ${bleDevice.rssi}');
+          print('  Name: ${bleDevice.name}');
           
-          // Check if this MAC belongs to any student
-          for (var record in _attendanceRecords) {
-            if (record.bluetoothId.toUpperCase() == mac && record.status == 'absent') {
-              _markStudentPresent(record.studentId, 'auto');
-              _detectedMacs.add(mac);
+          // Check manufacturer data - universal_ble returns Uint8List directly
+          final manufacturerData = bleDevice.manufacturerData;
+          
+          if (manufacturerData != null && manufacturerData.isNotEmpty) {
+            print('Manufacturer data found, length: ${manufacturerData.length}');
+            
+            // The first 2 bytes are the company ID (little-endian)
+            if (manufacturerData.length >= 6) { // 2 bytes company ID + 4 bytes hash
+              final companyId = (manufacturerData[1] << 8) | manufacturerData[0];
+              print('Manufacturer ID: $companyId');
+              
+              // Check if this is our manufacturer ID (0xFFFF = 65535)
+              if (companyId == UniversalBleService.manufacturerId) {
+                try {
+                  // Extract the hash (skip first 2 bytes which are company ID)
+                  final hashBytes = manufacturerData.sublist(2, 6);
+                  final studentHash = UniversalBleService.decodeStudentHash(hashBytes);
+                  print('Decoded student hash: $studentHash');
+                  
+                  _onStudentDetected(studentHash, bleDevice.rssi ?? -100);
+                } catch (e) {
+                  print('Error decoding student hash: $e');
+                }
+              }
             }
+          } else {
+            print('No manufacturer data for this device');
           }
+        } catch (e) {
+          print('Error processing scan result: $e');
         }
-      });
+      };
 
-      // Listen for when scanning stops
-      FlutterBluePlus.isScanning.listen((isScanning) {
-        if (!isScanning && mounted) {
-          setState(() => _isScanning = false);
-          
-          // Show completion message
-          final detectedCount = _detectedMacs.length;
+      await UniversalBle.startScan();
+
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text('Scanning for students... (60 seconds)'),
+            backgroundColor: Colors.blue,
+            duration: Duration(seconds: 2),
+          ),
+        );
+      }
+
+      // Auto-stop after 60 seconds
+      Future.delayed(const Duration(seconds: 60), () {
+        if (_isScanning && mounted) {
+          _stopScanning();
+          final detectedCount = _detectedStudentIds.length;
           ScaffoldMessenger.of(context).showSnackBar(
             SnackBar(
               content: Text('Scan complete! Detected $detectedCount student(s)'),
@@ -229,16 +253,6 @@ class _TakeAttendanceScreenState extends State<TakeAttendanceScreen> {
           );
         }
       });
-
-      if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(
-            content: Text('Scanning for student devices...'),
-            backgroundColor: Colors.blue,
-            duration: Duration(seconds: 2),
-          ),
-        );
-      }
     } catch (e) {
       setState(() => _isScanning = false);
       if (mounted) {
@@ -250,8 +264,7 @@ class _TakeAttendanceScreenState extends State<TakeAttendanceScreen> {
   }
 
   Future<void> _stopScanning() async {
-    await _scanSubscription?.cancel();
-    await FlutterBluePlus.stopScan();
+    await UniversalBle.stopScan();
     setState(() => _isScanning = false);
   }
 
@@ -265,13 +278,10 @@ class _TakeAttendanceScreenState extends State<TakeAttendanceScreen> {
         markingMethod: method,
       );
 
-      // Reload records
       final records = await AttendanceService().getSessionRecords(_sessionId!);
       setState(() {
         _attendanceRecords = records;
       });
-
-      // No popup for auto-detection - just update the UI silently
     } catch (e) {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
@@ -290,7 +300,6 @@ class _TakeAttendanceScreenState extends State<TakeAttendanceScreen> {
         studentId: studentId,
       );
 
-      // Reload records
       final records = await AttendanceService().getSessionRecords(_sessionId!);
       setState(() {
         _attendanceRecords = records;
@@ -374,7 +383,6 @@ class _TakeAttendanceScreenState extends State<TakeAttendanceScreen> {
           ? const Center(child: CircularProgressIndicator())
           : Column(
               children: [
-                // Stats Card
                 Container(
                   margin: const EdgeInsets.all(16),
                   padding: const EdgeInsets.all(16),
@@ -394,7 +402,6 @@ class _TakeAttendanceScreenState extends State<TakeAttendanceScreen> {
                   ),
                 ),
 
-                // Scan Button
                 Padding(
                   padding: const EdgeInsets.symmetric(horizontal: 16),
                   child: SizedBox(
@@ -402,7 +409,7 @@ class _TakeAttendanceScreenState extends State<TakeAttendanceScreen> {
                     child: ElevatedButton.icon(
                       onPressed: _isScanning ? _stopScanning : _startScanning,
                       icon: Icon(_isScanning ? Icons.stop : Icons.bluetooth_searching),
-                      label: Text(_isScanning ? 'Stop Scanning' : 'Start Scanning'),
+                      label: Text(_isScanning ? 'Stop Scanning (BLE)' : 'Start Scanning (BLE)'),
                       style: ElevatedButton.styleFrom(
                         backgroundColor: _isScanning ? Colors.red : Colors.blue[600],
                         foregroundColor: Colors.white,
@@ -414,7 +421,6 @@ class _TakeAttendanceScreenState extends State<TakeAttendanceScreen> {
 
                 const SizedBox(height: 16),
 
-                // Student List
                 Expanded(
                   child: ListView.builder(
                     padding: const EdgeInsets.symmetric(horizontal: 16),
@@ -483,13 +489,9 @@ class _TakeAttendanceScreenState extends State<TakeAttendanceScreen> {
         ),
         title: Text(
           student.name,
-          style: TextStyle(
-            fontWeight: FontWeight.w600,
-            decoration: isPresent ? null : TextDecoration.none,
-          ),
+          style: const TextStyle(fontWeight: FontWeight.w600),
         ),
-        subtitle: Text('${student.rollNumber}\n${student.bluetoothDeviceId}'),
-        isThreeLine: true,
+        subtitle: Text(student.rollNumber),
         trailing: Row(
           mainAxisSize: MainAxisSize.min,
           children: [
