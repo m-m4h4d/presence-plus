@@ -1,43 +1,69 @@
 class AttendanceRecord {
-  final int? id;
-  final int sessionId;
-  final String deviceId;
-  final String deviceName;
-  final bool isPresent;
-  final int? signalStrength;
-  final DateTime timestamp;
+  final String id;
+  final String sessionId;
+  final String studentId;
+  final String studentName;
+  final String rollNumber;
+  final String bluetoothId;
+  final String status; // 'present', 'absent'
+  final String markingMethod; // 'auto', 'manual'
+  final DateTime? markedAt;
 
   AttendanceRecord({
-    this.id,
+    required this.id,
     required this.sessionId,
-    required this.deviceId,
-    required this.deviceName,
-    required this.isPresent,
-    this.signalStrength,
-    required this.timestamp,
+    required this.studentId,
+    required this.studentName,
+    required this.rollNumber,
+    required this.bluetoothId,
+    required this.status,
+    required this.markingMethod,
+    this.markedAt,
   });
 
   Map<String, dynamic> toMap() {
     return {
       'id': id,
-      'session_id': sessionId,
-      'device_id': deviceId,
-      'device_name': deviceName,
-      'is_present': isPresent ? 1 : 0,
-      'signal_strength': signalStrength,
-      'timestamp': timestamp.toIso8601String(),
+      'sessionId': sessionId,
+      'studentId': studentId,
+      'studentName': studentName,
+      'rollNumber': rollNumber,
+      'bluetoothId': bluetoothId,
+      'status': status,
+      'markingMethod': markingMethod,
+      'markedAt': markedAt?.toIso8601String(),
     };
   }
 
   factory AttendanceRecord.fromMap(Map<String, dynamic> map) {
     return AttendanceRecord(
-      id: map['id'],
-      sessionId: map['session_id'],
-      deviceId: map['device_id'],
-      deviceName: map['device_name'],
-      isPresent: map['is_present'] == 1,
-      signalStrength: map['signal_strength'],
-      timestamp: DateTime.parse(map['timestamp']),
+      id: map['id'] ?? '',
+      sessionId: map['sessionId'] ?? '',
+      studentId: map['studentId'] ?? '',
+      studentName: map['studentName'] ?? '',
+      rollNumber: map['rollNumber'] ?? '',
+      bluetoothId: map['bluetoothId'] ?? '',
+      status: map['status'] ?? 'absent',
+      markingMethod: map['markingMethod'] ?? 'manual',
+      markedAt: map['markedAt'] != null ? DateTime.parse(map['markedAt']) : null,
+    );
+  }
+
+  AttendanceRecord copyWith({
+    String? status,
+    String? markingMethod,
+    DateTime? markedAt,
+  }) {
+    return AttendanceRecord(
+      id: id,
+      sessionId: sessionId,
+      studentId: studentId,
+      studentName: studentName,
+      rollNumber: rollNumber,
+      bluetoothId: bluetoothId,
+      status: status ?? this.status,
+      markingMethod: markingMethod ?? this.markingMethod,
+      markedAt: markedAt ?? this.markedAt,
     );
   }
 }

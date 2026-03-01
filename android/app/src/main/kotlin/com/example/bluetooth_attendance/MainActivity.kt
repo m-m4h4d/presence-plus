@@ -12,11 +12,51 @@ import java.util.*
 class MainActivity : FlutterActivity() {
 
     private val CHANNEL = "ble_advertiser"
+    private val BLUETOOTH_CHANNEL = "com.example.bluetooth_attendance/bluetooth"
     private var advertiser: BluetoothLeAdvertiser? = null
 
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
         super.configureFlutterEngine(flutterEngine)
 
+        // Bluetooth MAC address channel
+        MethodChannel(
+            flutterEngine.dartExecutor.binaryMessenger,
+            BLUETOOTH_CHANNEL
+        ).setMethodCallHandler { call, result ->
+            when (call.method) {
+                "getBluetoothMac" -> {
+                    try {
+                        val manager = getSystemService(Context.BLUETOOTH_SERVICE) as BluetoothManager
+                        val adapter = manager.adapter
+                        
+                        if (adapter == null) {
+                            result.error("NO_BLUETOOTH", "Bluetooth adapter not found", null)
+                            return@setMethodCallHandler
+                        }
+
+                        // Note: On Android 6.0+ (API 23+), getting the MAC address directly is restricted
+                        // This will return "02:00:00:00:00:00" on most modern devices
+                        // The user will need to enter it manually from Settings
+                        val macAddress = try {
+                            // Try to get the address (will be restricted on newer Android)
+                            android.provider.Settings.Secure.getString(
+                                contentResolver,
+                                "bluetooth_address"
+                            ) ?: "02:00:00:00:00:00"
+                        } catch (e: Exception) {
+                            "02:00:00:00:00:00"
+                        }
+
+                        result.success(macAddress)
+                    } catch (e: Exception) {
+                        result.error("ERROR", "Failed to get Bluetooth MAC: ${e.message}", null)
+                    }
+                }
+                else -> result.notImplemented()
+            }
+        }
+
+        // BLE Advertiser channel
         MethodChannel(
             flutterEngine.dartExecutor.binaryMessenger,
             CHANNEL

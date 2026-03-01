@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
 import '../../services/auth_service.dart';
-import '../mobile/teacher/teacher_screen.dart';
+import '../mobile/teacher/teacher_home_screen.dart';
 
 class TeacherSignupScreen extends StatefulWidget {
   const TeacherSignupScreen({super.key});
@@ -48,7 +48,7 @@ class _TeacherSignupScreenState extends State<TeacherSignupScreen> {
     if (result['success']) {
       Navigator.pushReplacement(
         context,
-        MaterialPageRoute(builder: (_) => const TeacherScreen()),
+        MaterialPageRoute(builder: (_) => const TeacherHomeScreen()),
       );
     } else {
       ScaffoldMessenger.of(context).showSnackBar(

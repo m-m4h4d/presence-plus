@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
 import '../../services/auth_service.dart';
-import '../mobile/teacher/teacher_screen.dart';
+import '../mobile/teacher/teacher_home_screen.dart';
 import 'teacher_signup_screen.dart';
 
 class TeacherLoginScreen extends StatefulWidget {
@@ -44,7 +44,7 @@ class _TeacherLoginScreenState extends State<TeacherLoginScreen> {
       // Navigate to teacher screen
       Navigator.pushReplacement(
         context,
-        MaterialPageRoute(builder: (_) => const TeacherScreen()),
+        MaterialPageRoute(builder: (_) => const TeacherHomeScreen()),
       );
     } else {
       // Show error

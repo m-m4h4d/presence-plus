@@ -8,6 +8,7 @@ import '../../../services/bluetooth_scanner_service.dart';
 import '../../../services/database_service.dart';
 import '../../../services/auth_service.dart';
 import '../role_selection_screen.dart';
+import 'manage_classes_screen.dart';
 
 class TeacherScreen extends StatefulWidget {
   const TeacherScreen({super.key});
@@ -651,6 +652,17 @@ class _TeacherScreenState extends State<TeacherScreen> {
                   Navigator.pop(context);
                 },
               ),
+              ListTile(
+                leading: const Icon(Icons.class_),
+                title: const Text('Manage Classes'),
+                onTap: () {
+                  Navigator.pop(context);
+                  Navigator.push(
+                    context,
+                    MaterialPageRoute(builder: (_) => const ManageClassesScreen()),
+                  );
+                },
+              ),
               const Divider(),
               ListTile(
                 leading: const Icon(Icons.logout, color: Colors.red),
@@ -788,8 +800,6 @@ class _TeacherScreenState extends State<TeacherScreen> {
             ),
           ),
 
-          const SizedBox(height: 12),
-
           const SizedBox(height: 16),
 
           // Students List
@@ -873,6 +883,7 @@ class _TeacherScreenState extends State<TeacherScreen> {
                           ),
                           subtitle: Column(
                             crossAxisAlignment: CrossAxisAlignment.start,
+                            mainAxisSize: MainAxisSize.min,
                             children: [
                               Text(
                                 'ID: ${student.id.substring(0, 12)}...',
@@ -880,9 +891,11 @@ class _TeacherScreenState extends State<TeacherScreen> {
                                   color: Colors.grey[600],
                                   fontSize: 12,
                                 ),
+                                overflow: TextOverflow.ellipsis,
                               ),
                               const SizedBox(height: 4),
                               Row(
+                                mainAxisSize: MainAxisSize.min,
                                 children: [
                                   _buildSignalStrengthIcon(signalStrength),
                                   const SizedBox(width: 4),
