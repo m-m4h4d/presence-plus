@@ -282,6 +282,8 @@ class _TakeAttendanceScreenState extends State<TakeAttendanceScreen> {
       setState(() {
         _attendanceRecords = records;
       });
+
+      // No popup for auto-detection - just update the UI silently
     } catch (e) {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
@@ -489,7 +491,10 @@ class _TakeAttendanceScreenState extends State<TakeAttendanceScreen> {
         ),
         title: Text(
           student.name,
-          style: const TextStyle(fontWeight: FontWeight.w600),
+          style: TextStyle(
+            fontWeight: FontWeight.w600,
+            decoration: isPresent ? null : TextDecoration.none,
+          ),
         ),
         subtitle: Text(student.rollNumber),
         trailing: Row(

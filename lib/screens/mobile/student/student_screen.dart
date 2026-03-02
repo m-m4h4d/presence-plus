@@ -156,6 +156,7 @@ class _StudentScreenState extends State<StudentScreen> {
         return;
       }
     }
+  }
 
     try {
       final user = AuthService().currentUser;
@@ -203,8 +204,158 @@ class _StudentScreenState extends State<StudentScreen> {
             content: Text('Error: $e'),
             backgroundColor: Colors.red,
           ),
-        );
+          content: const Text('Enable Bluetooth for attendance?'),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(context, false),
+              child: const Text('Cancel'),
+            ),
+            ElevatedButton(
+              onPressed: () => Navigator.pop(context, true),
+              style: ElevatedButton.styleFrom(
+                backgroundColor: Colors.blue,
+                foregroundColor: Colors.white,
+              ),
+              child: const Text('Enable'),
+            ),
+          ],
+        ),
+      );
+
+      if (shouldEnable == true) {
+        await _enableBluetooth();
+        
+        // Check again after enabling
+        await _checkBluetoothState();
+        
+        if (!bluetoothEnabled) {
+          if (mounted) {
+            ScaffoldMessenger.of(context).showSnackBar(
+              const SnackBar(
+                content: Text('Enable Bluetooth in Settings'),
+                backgroundColor: Colors.orange,
+              ),
+            );
+          }
+          return;
+        }
+      } else {
+        return;
       }
+    }
+
+    setState(() {
+      isAdvertising = true;
+      _connectionAttempts = 0;
+    });
+
+    // Start multiple broadcasting methods
+    _startMultipleAdvertising();
+
+    // Auto-refresh discoverability every 4 minutes
+    _advertisingTimer = Timer.periodic(const Duration(minutes: 4), (timer) {
+      if (isAdvertising) {
+        _refreshDiscoverability();
+      }
+    });
+
+    if (mounted) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Row(
+            children: [
+              const Icon(Icons.broadcast_on_personal, color: Colors.white),
+              const SizedBox(width: 8),
+              const Text('Now broadcasting!'),
+            ],
+          ),
+          backgroundColor: Colors.green,
+          duration: const Duration(seconds: 3),
+        ),
+      );
+      
+      // Show the discoverability instructions automatically
+      Future.delayed(const Duration(seconds: 2), () {
+        _showDiscoverabilityInstructions();
+      });
+    }
+  }
+
+  Future<void> _startMultipleAdvertising() async {
+    // Show instructions immediately
+    if (mounted) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: const Text('IMPORTANT: Go to Bluetooth settings and make this device discoverable!'),
+          backgroundColor: Colors.orange,
+          duration: const Duration(seconds: 4),
+          action: SnackBarAction(
+            label: 'Show Steps',
+            textColor: Colors.white,
+            onPressed: _showDiscoverabilityInstructions,
+          ),
+        ),
+      );
+      
+      // Auto-show instructions after 1 second
+      Future.delayed(const Duration(seconds: 1), () {
+        _showDiscoverabilityInstructions();
+      });
+    }
+  }
+
+  void _refreshDiscoverability() {
+    setState(() {
+      _connectionAttempts++;
+    });
+    
+    if (mounted) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Row(
+            children: [
+              const Icon(Icons.refresh, color: Colors.white),
+              const SizedBox(width: 8),
+              const Text('Refreshing discoverability...'),
+            ],
+          ),
+          backgroundColor: Colors.blue,
+          duration: const Duration(seconds: 2),
+        ),
+      );
+    }
+    
+    // Restart advertising methods
+    _startMultipleAdvertising();
+  }
+
+  Future<void> _stopAdvertising() async {
+    setState(() {
+      isAdvertising = false;
+    });
+
+    // Cancel timers
+    _advertisingTimer?.cancel();
+
+    try {
+      await FlutterBluePlus.stopScan();
+    } catch (e) {
+      print('Error stopping scan: $e');
+    }
+
+    if (mounted) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Row(
+            children: [
+              const Icon(Icons.stop, color: Colors.white),
+              const SizedBox(width: 8),
+              const Text('Stopped broadcasting'),
+            ],
+          ),
+          backgroundColor: Colors.orange,
+        ),
+      );
     }
   }
 
@@ -378,6 +529,7 @@ class _StudentScreenState extends State<StudentScreen> {
   }
 
   Future<bool> _onWillPop() async {
+    // Close the app instead of going back to login
     SystemNavigator.pop();
     return false;
   }
@@ -684,5 +836,16 @@ class _StudentScreenState extends State<StudentScreen> {
         ),
       ),
     );
+  }
+
+  @override
+  void dispose() {
+    _advertisingTimer?.cancel();
+    
+    if (isAdvertising) {
+      FlutterBluePlus.stopScan();
+    }
+    
+    super.dispose();
   }
 }
