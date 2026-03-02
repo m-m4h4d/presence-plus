@@ -6,8 +6,6 @@ import '../../../services/student_profile_service.dart';
 import '../../../services/student_broadcast_service.dart';
 import '../../../models/student_profile.dart';
 import '../role_selection_screen.dart';
-import 'student_profile_setup_screen.dart';
-import 'enroll_class_screen.dart';
 
 class StudentScreen extends StatefulWidget {
   const StudentScreen({super.key});
@@ -35,22 +33,10 @@ class _StudentScreenState extends State<StudentScreen> {
     super.dispose();
   }
 
-  Future<void> _checkProfile() async {
-    final user = AuthService().currentUser;
-    if (user != null) {
-      final profile = await StudentProfileService().getProfile(user.uid);
-      setState(() {
-        _profile = profile;
-        _profileLoading = false;
-      });
-      
-      if (profile == null && mounted) {
-        Navigator.pushReplacement(
-          context,
-          MaterialPageRoute(builder: (_) => const StudentProfileSetupScreen()),
-        );
-      }
-    }
+  @override
+  void dispose() {
+    _stopAdvertising();
+    super.dispose();
   }
 
   Future<void> _startBroadcasting() async {
@@ -70,7 +56,7 @@ class _StudentScreenState extends State<StudentScreen> {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
           const SnackBar(
-            content: Text('Bluetooth permissions are required for attendance'),
+            content: Text('Bluetooth permissions required'),
             backgroundColor: Colors.red,
             duration: Duration(seconds: 4),
           ),
@@ -595,9 +581,9 @@ class _StudentScreenState extends State<StudentScreen> {
                       color: Colors.white,
                     ),
                     const SizedBox(height: 8),
-                    Text(
-                      _profile?.name ?? 'Student',
-                      style: const TextStyle(
+                    const Text(
+                      'Student',
+                      style: TextStyle(
                         color: Colors.white,
                         fontSize: 24,
                         fontWeight: FontWeight.bold,
@@ -618,27 +604,6 @@ class _StudentScreenState extends State<StudentScreen> {
                 title: const Text('Home'),
                 onTap: () {
                   Navigator.pop(context);
-                },
-              ),
-              ListTile(
-                leading: const Icon(Icons.class_),
-                title: const Text('Enroll in Classes'),
-                onTap: () {
-                  Navigator.pop(context);
-                  Navigator.push(
-                    context,
-                    MaterialPageRoute(builder: (_) => const EnrollClassScreen()),
-                  );
-                },
-              ),
-              ListTile(
-                leading: const Icon(Icons.person),
-                title: const Text('My Profile'),
-                onTap: () {
-                  Navigator.pop(context);
-                  if (_profile != null) {
-                    _showProfileDialog();
-                  }
                 },
               ),
               const Divider(),

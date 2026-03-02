@@ -45,7 +45,6 @@ class _TakeAttendanceScreenState extends State<TakeAttendanceScreen> {
   Future<void> _loadStudentsAndCreateSession() async {
     setState(() => _isLoading = true);
     try {
-      // Load enrolled students
       final students = await ClassService().getEnrolledStudents(widget.classModel.id);
       
       if (students.isEmpty) {
@@ -68,7 +67,6 @@ class _TakeAttendanceScreenState extends State<TakeAttendanceScreen> {
         students: students,
       );
 
-      // Load attendance records
       final records = await AttendanceService().getSessionRecords(sessionId);
 
       setState(() {
@@ -83,6 +81,20 @@ class _TakeAttendanceScreenState extends State<TakeAttendanceScreen> {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(content: Text('Error: $e')),
         );
+      }
+    }
+  }
+
+  void _onStudentDetected(int hash, int rssi) {
+    print('Student detected with hash: $hash, RSSI: $rssi');
+    
+    // Check if this hash matches any enrolled student
+    for (var record in _attendanceRecords) {
+      if (record.status == 'absent' && UniversalBleService.matchesHash(record.studentId, hash)) {
+        print('MATCH FOUND! Marking ${record.studentName} present');
+        _markStudentPresent(record.studentId, 'auto');
+        _detectedStudentIds.add(record.studentId);
+        break;
       }
     }
   }
@@ -208,7 +220,6 @@ class _TakeAttendanceScreenState extends State<TakeAttendanceScreen> {
         markingMethod: method,
       );
 
-      // Reload records
       final records = await AttendanceService().getSessionRecords(_sessionId!);
       setState(() {
         _attendanceRecords = records;
@@ -231,7 +242,6 @@ class _TakeAttendanceScreenState extends State<TakeAttendanceScreen> {
         studentId: studentId,
       );
 
-      // Reload records
       final records = await AttendanceService().getSessionRecords(_sessionId!);
       setState(() {
         _attendanceRecords = records;
@@ -495,7 +505,6 @@ class _TakeAttendanceScreenState extends State<TakeAttendanceScreen> {
           ? const Center(child: CircularProgressIndicator())
           : Column(
               children: [
-                // Stats Card
                 Container(
                   margin: const EdgeInsets.all(16),
                   padding: const EdgeInsets.all(16),
@@ -515,7 +524,6 @@ class _TakeAttendanceScreenState extends State<TakeAttendanceScreen> {
                   ),
                 ),
 
-                // Scan Button
                 Padding(
                   padding: const EdgeInsets.symmetric(horizontal: 16),
                   child: SizedBox(
@@ -523,7 +531,7 @@ class _TakeAttendanceScreenState extends State<TakeAttendanceScreen> {
                     child: ElevatedButton.icon(
                       onPressed: _isScanning ? _stopScanning : _startScanning,
                       icon: Icon(_isScanning ? Icons.stop : Icons.bluetooth_searching),
-                      label: Text(_isScanning ? 'Stop Scanning' : 'Start Scanning'),
+                      label: Text(_isScanning ? 'Stop Scanning (BLE)' : 'Start Scanning (BLE)'),
                       style: ElevatedButton.styleFrom(
                         backgroundColor: _isScanning ? Colors.red : Colors.blue[600],
                         foregroundColor: Colors.white,

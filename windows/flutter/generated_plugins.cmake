@@ -8,6 +8,7 @@ list(APPEND FLUTTER_PLUGIN_LIST
   firebase_core
   flutter_ble_peripheral
   share_plus
+  universal_ble
   url_launcher_windows
 )
 

@@ -3,7 +3,7 @@ class StudentProfile {
   final String email;
   final String name;
   final String rollNumber;
-  final String bluetoothDeviceId;
+  final String bluetoothDeviceId; // Kept for backward compatibility, but no longer used
   final DateTime createdAt;
 
   StudentProfile({
