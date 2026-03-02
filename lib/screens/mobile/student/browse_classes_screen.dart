@@ -1,0 +1,515 @@
+import 'package:flutter/material.dart';
+import 'package:firebase_auth/firebase_auth.dart';
+import '../../../models/class_model.dart';
+import '../../../models/student_profile.dart';
+import '../../../services/class_service.dart';
+import 'package:cloud_firestore/cloud_firestore.dart';
+
+class BrowseClassesScreen extends StatefulWidget {
+  const BrowseClassesScreen({super.key});
+
+  @override
+  State<BrowseClassesScreen> createState() => _BrowseClassesScreenState();
+}
+
+class _BrowseClassesScreenState extends State<BrowseClassesScreen> {
+  final ClassService _classService = ClassService();
+  final FirebaseFirestore _firestore = FirebaseFirestore.instance;
+  final TextEditingController _codeController = TextEditingController();
+  
+  List<ClassModel> _openClasses = [];
+  Set<String> _enrolledClassIds = {};
+  bool _isLoading = true;
+  bool _isEnrolling = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _loadClasses();
+  }
+
+  @override
+  void dispose() {
+    _codeController.dispose();
+    super.dispose();
+  }
+
+  Future<void> _loadClasses() async {
+    setState(() => _isLoading = true);
+    try {
+      final user = FirebaseAuth.instance.currentUser;
+      if (user != null) {
+        print('Loading classes for student: ${user.uid}');
+        
+        // Get open classes
+        final openClasses = await _classService.getOpenClasses();
+        print('Found ${openClasses.length} open classes');
+        for (var cls in openClasses) {
+          print('Open class: ${cls.className} (${cls.id}) - Enrollment: ${cls.isEnrollmentOpen}');
+        }
+        
+        // Get student's enrolled classes
+        final enrolledClasses = await _classService.getStudentClasses(user.uid);
+        final enrolledIds = enrolledClasses.map((c) => c.id).toSet();
+        print('Student enrolled in ${enrolledIds.length} classes');
+
+        setState(() {
+          _openClasses = openClasses;
+          _enrolledClassIds = enrolledIds;
+          _isLoading = false;
+        });
+      } else {
+        print('No user logged in');
+        setState(() => _isLoading = false);
+      }
+    } catch (e, stackTrace) {
+      print('Error loading classes: $e');
+      print('Stack trace: $stackTrace');
+      setState(() => _isLoading = false);
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text('Error loading classes: $e'),
+            backgroundColor: Colors.red,
+            duration: const Duration(seconds: 5),
+          ),
+        );
+      }
+    }
+  }
+
+  Future<void> _enrollWithCode() async {
+    final code = _codeController.text.trim().toUpperCase();
+    if (code.isEmpty) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Please enter enrollment code')),
+      );
+      return;
+    }
+
+    setState(() => _isEnrolling = true);
+    try {
+      final user = FirebaseAuth.instance.currentUser;
+      if (user == null) throw Exception('User not logged in');
+
+      print('Enrolling with code: $code for user: ${user.uid}');
+
+      // Get student profile
+      final studentDoc = await _firestore.collection('students').doc(user.uid).get();
+      if (!studentDoc.exists) throw Exception('Student profile not found');
+
+      final student = StudentProfile.fromMap(studentDoc.data()!);
+      print('Student profile: ${student.name} (${student.rollNumber})');
+
+      await _classService.enrollWithCode(
+        enrollmentCode: code,
+        studentId: user.uid,
+        studentName: student.name,
+        studentEmail: student.email,
+        rollNumber: student.rollNumber,
+      );
+
+      print('Successfully enrolled in class');
+
+      if (mounted) {
+        _codeController.clear();
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text('Successfully enrolled in class!'),
+            backgroundColor: Colors.green,
+            duration: Duration(seconds: 3),
+          ),
+        );
+        _loadClasses();
+      }
+    } catch (e, stackTrace) {
+      print('Error enrolling: $e');
+      print('Stack trace: $stackTrace');
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(e.toString().replaceAll('Exception: ', '')),
+            backgroundColor: Colors.red,
+            duration: const Duration(seconds: 5),
+          ),
+        );
+      }
+    } finally {
+      setState(() => _isEnrolling = false);
+    }
+  }
+
+  Future<void> _enrollInClass(ClassModel classModel) async {
+    setState(() => _isEnrolling = true);
+    try {
+      final user = FirebaseAuth.instance.currentUser;
+      if (user == null) throw Exception('User not logged in');
+
+      final studentDoc = await _firestore.collection('students').doc(user.uid).get();
+      if (!studentDoc.exists) throw Exception('Student profile not found');
+
+      final student = StudentProfile.fromMap(studentDoc.data()!);
+
+      await _classService.enrollStudent(
+        classId: classModel.id,
+        studentId: user.uid,
+        studentName: student.name,
+        studentEmail: student.email,
+        rollNumber: student.rollNumber,
+      );
+
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text('Enrolled in ${classModel.className}!'),
+            backgroundColor: Colors.green,
+          ),
+        );
+        _loadClasses();
+      }
+    } catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(e.toString().replaceAll('Exception: ', '')),
+            backgroundColor: Colors.red,
+          ),
+        );
+      }
+    } finally {
+      setState(() => _isEnrolling = false);
+    }
+  }
+
+  Future<void> _diagnoseFirestore() async {
+    print('=== FIRESTORE DIAGNOSTIC ===');
+    try {
+      // Check all classes without any filter
+      final allClassesSnapshot = await _firestore.collection('classes').get();
+      print('Total classes in Firestore: ${allClassesSnapshot.docs.length}');
+      
+      for (var doc in allClassesSnapshot.docs) {
+        final data = doc.data();
+        print('---');
+        print('Class ID: ${doc.id}');
+        print('Class Name: ${data['className']}');
+        print('Course Code: ${data['courseCode']}');
+        print('Enrollment Code: ${data['enrollmentCode']}');
+        print('isEnrollmentOpen: ${data['isEnrollmentOpen']} (type: ${data['isEnrollmentOpen'].runtimeType})');
+        print('teacherId: ${data['teacherId']}');
+        print('createdAt: ${data['createdAt']}');
+      }
+      
+      // Check classes with isEnrollmentOpen = true
+      final openClassesSnapshot = await _firestore
+          .collection('classes')
+          .where('isEnrollmentOpen', isEqualTo: true)
+          .get();
+      print('---');
+      print('Classes with isEnrollmentOpen==true: ${openClassesSnapshot.docs.length}');
+      
+      // Check current user
+      final user = FirebaseAuth.instance.currentUser;
+      print('---');
+      print('Current user ID: ${user?.uid}');
+      print('Current user email: ${user?.email}');
+      
+      print('=== END DIAGNOSTIC ===');
+      
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text('Found ${allClassesSnapshot.docs.length} total classes, ${openClassesSnapshot.docs.length} open. Check console.'),
+            backgroundColor: Colors.blue,
+            duration: const Duration(seconds: 5),
+          ),
+        );
+      }
+    } catch (e, stackTrace) {
+      print('Diagnostic error: $e');
+      print('Stack trace: $stackTrace');
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text('Diagnostic error: $e'),
+            backgroundColor: Colors.red,
+            duration: const Duration(seconds: 5),
+          ),
+        );
+      }
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      appBar: AppBar(
+        title: const Text('Browse Classes'),
+        backgroundColor: Colors.indigo[600],
+        foregroundColor: Colors.white,
+        actions: [
+          // Diagnostic button
+          IconButton(
+            icon: const Icon(Icons.bug_report),
+            onPressed: _diagnoseFirestore,
+            tooltip: 'Run diagnostic',
+          ),
+          // Debug button to fix existing classes
+          IconButton(
+            icon: const Icon(Icons.build),
+            onPressed: () async {
+              ScaffoldMessenger.of(context).showSnackBar(
+                const SnackBar(content: Text('Fixing existing classes...')),
+              );
+              await _classService.fixExistingClasses();
+              ScaffoldMessenger.of(context).showSnackBar(
+                const SnackBar(
+                  content: Text('Classes fixed! Refreshing...'),
+                  backgroundColor: Colors.green,
+                ),
+              );
+              _loadClasses();
+            },
+            tooltip: 'Fix existing classes',
+          ),
+        ],
+      ),
+      body: Column(
+        children: [
+          // Enrollment Code Input
+          Container(
+            margin: const EdgeInsets.all(16),
+            padding: const EdgeInsets.all(16),
+            decoration: BoxDecoration(
+              color: Colors.blue[50],
+              borderRadius: BorderRadius.circular(12),
+              border: Border.all(color: Colors.blue[200]!),
+            ),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Row(
+                  children: [
+                    Icon(Icons.vpn_key, color: Colors.blue[700]),
+                    const SizedBox(width: 8),
+                    Text(
+                      'Have an enrollment code?',
+                      style: TextStyle(
+                        fontSize: 16,
+                        fontWeight: FontWeight.bold,
+                        color: Colors.blue[700],
+                      ),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 12),
+                Row(
+                  children: [
+                    Expanded(
+                      child: TextField(
+                        controller: _codeController,
+                        decoration: InputDecoration(
+                          hintText: 'Enter 6-digit code',
+                          filled: true,
+                          fillColor: Colors.white,
+                          border: OutlineInputBorder(
+                            borderRadius: BorderRadius.circular(8),
+                          ),
+                          contentPadding: const EdgeInsets.symmetric(
+                            horizontal: 16,
+                            vertical: 12,
+                          ),
+                        ),
+                        textCapitalization: TextCapitalization.characters,
+                        maxLength: 6,
+                        buildCounter: (context, {required currentLength, required isFocused, maxLength}) => null,
+                      ),
+                    ),
+                    const SizedBox(width: 12),
+                    ElevatedButton(
+                      onPressed: _isEnrolling ? null : _enrollWithCode,
+                      style: ElevatedButton.styleFrom(
+                        backgroundColor: Colors.blue[700],
+                        foregroundColor: Colors.white,
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 24,
+                          vertical: 16,
+                        ),
+                      ),
+                      child: _isEnrolling
+                          ? const SizedBox(
+                              width: 20,
+                              height: 20,
+                              child: CircularProgressIndicator(
+                                strokeWidth: 2,
+                                valueColor: AlwaysStoppedAnimation<Color>(Colors.white),
+                              ),
+                            )
+                          : const Text('Join'),
+                    ),
+                  ],
+                ),
+              ],
+            ),
+          ),
+
+          // Available Classes List
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 16),
+            child: Row(
+              children: [
+                Icon(Icons.class_, color: Colors.grey[700]),
+                const SizedBox(width: 8),
+                const Text(
+                  'Available Classes',
+                  style: TextStyle(
+                    fontSize: 16,
+                    fontWeight: FontWeight.bold,
+                  ),
+                ),
+              ],
+            ),
+          ),
+
+          const SizedBox(height: 12),
+
+          Expanded(
+            child: _isLoading
+                ? const Center(child: CircularProgressIndicator())
+                : _openClasses.isEmpty
+                    ? Center(
+                        child: Column(
+                          mainAxisAlignment: MainAxisAlignment.center,
+                          children: [
+                            Icon(Icons.class_, size: 80, color: Colors.grey[400]),
+                            const SizedBox(height: 16),
+                            Text(
+                              'No classes available',
+                              style: TextStyle(fontSize: 16, color: Colors.grey[600]),
+                            ),
+                            const SizedBox(height: 8),
+                            Text(
+                              'Use enrollment code to join a class',
+                              style: TextStyle(fontSize: 14, color: Colors.grey[500]),
+                            ),
+                          ],
+                        ),
+                      )
+                    : RefreshIndicator(
+                        onRefresh: _loadClasses,
+                        child: ListView.builder(
+                          padding: const EdgeInsets.symmetric(horizontal: 16),
+                          itemCount: _openClasses.length,
+                          itemBuilder: (context, index) {
+                            final classModel = _openClasses[index];
+                            final isEnrolled = _enrolledClassIds.contains(classModel.id);
+                            return _buildClassCard(classModel, isEnrolled);
+                          },
+                        ),
+                      ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildClassCard(ClassModel classModel, bool isEnrolled) {
+    return Card(
+      margin: const EdgeInsets.only(bottom: 12),
+      child: Padding(
+        padding: const EdgeInsets.all(16),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(
+              children: [
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        classModel.className,
+                        style: const TextStyle(
+                          fontSize: 18,
+                          fontWeight: FontWeight.bold,
+                        ),
+                      ),
+                      const SizedBox(height: 4),
+                      Text(
+                        '${classModel.courseCode} • ${classModel.section}',
+                        style: TextStyle(
+                          fontSize: 14,
+                          color: Colors.grey[600],
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+                if (isEnrolled)
+                  Container(
+                    padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+                    decoration: BoxDecoration(
+                      color: Colors.green[100],
+                      borderRadius: BorderRadius.circular(20),
+                    ),
+                    child: Text(
+                      'ENROLLED',
+                      style: TextStyle(
+                        color: Colors.green[700],
+                        fontSize: 11,
+                        fontWeight: FontWeight.bold,
+                      ),
+                    ),
+                  ),
+              ],
+            ),
+            const SizedBox(height: 12),
+            Row(
+              children: [
+                Icon(Icons.person, size: 16, color: Colors.grey[600]),
+                const SizedBox(width: 4),
+                Text(
+                  classModel.teacherName,
+                  style: TextStyle(fontSize: 13, color: Colors.grey[600]),
+                ),
+                const SizedBox(width: 16),
+                Icon(Icons.school, size: 16, color: Colors.grey[600]),
+                const SizedBox(width: 4),
+                Text(
+                  classModel.department,
+                  style: TextStyle(fontSize: 13, color: Colors.grey[600]),
+                ),
+              ],
+            ),
+            const SizedBox(height: 8),
+            Row(
+              children: [
+                Icon(Icons.calendar_today, size: 16, color: Colors.grey[600]),
+                const SizedBox(width: 4),
+                Text(
+                  classModel.semester,
+                  style: TextStyle(fontSize: 13, color: Colors.grey[600]),
+                ),
+              ],
+            ),
+            if (!isEnrolled) ...[
+              const SizedBox(height: 12),
+              SizedBox(
+                width: double.infinity,
+                child: ElevatedButton.icon(
+                  onPressed: _isEnrolling ? null : () => _enrollInClass(classModel),
+                  icon: const Icon(Icons.add, size: 18),
+                  label: const Text('Enroll'),
+                  style: ElevatedButton.styleFrom(
+                    backgroundColor: Colors.indigo[600],
+                    foregroundColor: Colors.white,
+                  ),
+                ),
+              ),
+            ],
+          ],
+        ),
+      ),
+    );
+  }
+}

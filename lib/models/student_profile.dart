@@ -5,6 +5,7 @@ class StudentProfile {
   final String rollNumber;
   final String bluetoothDeviceId; // Kept for backward compatibility, but no longer used
   final DateTime createdAt;
+  final String? profileImageUrl;
 
   StudentProfile({
     required this.userId,
@@ -13,6 +14,7 @@ class StudentProfile {
     required this.rollNumber,
     required this.bluetoothDeviceId,
     required this.createdAt,
+    this.profileImageUrl,
   });
 
   Map<String, dynamic> toMap() {
@@ -23,6 +25,7 @@ class StudentProfile {
       'rollNumber': rollNumber,
       'bluetoothDeviceId': bluetoothDeviceId,
       'createdAt': createdAt.toIso8601String(),
+      if (profileImageUrl != null) 'profileImageUrl': profileImageUrl,
     };
   }
 
@@ -34,6 +37,7 @@ class StudentProfile {
       rollNumber: map['rollNumber'] ?? '',
       bluetoothDeviceId: map['bluetoothDeviceId'] ?? '',
       createdAt: DateTime.parse(map['createdAt']),
+      profileImageUrl: map['profileImageUrl'],
     );
   }
 }

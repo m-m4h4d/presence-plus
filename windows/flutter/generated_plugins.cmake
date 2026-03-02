@@ -4,11 +4,12 @@
 
 list(APPEND FLUTTER_PLUGIN_LIST
   cloud_firestore
+  file_selector_windows
   firebase_auth
   firebase_core
+  firebase_storage
   flutter_ble_peripheral
   share_plus
-  universal_ble
   url_launcher_windows
 )
 

@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
+import 'package:cloud_firestore/cloud_firestore.dart';
 import '../../services/auth_service.dart';
-import '../mobile/student/student_screen.dart';
+import '../../models/student_profile.dart';
+import '../mobile/student/complete_profile_screen.dart';
 
 class StudentSignupScreen extends StatefulWidget {
   const StudentSignupScreen({super.key});
@@ -11,7 +13,6 @@ class StudentSignupScreen extends StatefulWidget {
 
 class _StudentSignupScreenState extends State<StudentSignupScreen> {
   final _formKey = GlobalKey<FormState>();
-  final _nameController = TextEditingController();
   final _emailController = TextEditingController();
   final _passwordController = TextEditingController();
   final _confirmPasswordController = TextEditingController();
@@ -22,7 +23,6 @@ class _StudentSignupScreenState extends State<StudentSignupScreen> {
 
   @override
   void dispose() {
-    _nameController.dispose();
     _emailController.dispose();
     _passwordController.dispose();
     _confirmPasswordController.dispose();
@@ -34,29 +34,47 @@ class _StudentSignupScreenState extends State<StudentSignupScreen> {
 
     setState(() => _isLoading = true);
 
-    final result = await _authService.signUp(
-      email: _emailController.text.trim(),
-      password: _passwordController.text,
-      name: _nameController.text.trim(),
-      role: 'student',
-    );
+    try {
+      // Create auth account
+      final result = await _authService.signUp(
+        email: _emailController.text.trim(),
+        password: _passwordController.text,
+        name: 'Student', // Temporary name, will be updated in complete profile
+        role: 'student',
+      );
 
-    setState(() => _isLoading = false);
+      if (!result['success']) {
+        setState(() => _isLoading = false);
+        if (mounted) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            SnackBar(
+              content: Text(result['error']),
+              backgroundColor: Colors.red,
+            ),
+          );
+        }
+        return;
+      }
 
-    if (!mounted) return;
+      setState(() => _isLoading = false);
 
-    if (result['success']) {
+      if (!mounted) return;
+
+      // Navigate to complete profile screen
       Navigator.pushReplacement(
         context,
-        MaterialPageRoute(builder: (_) => const StudentScreen()),
+        MaterialPageRoute(builder: (_) => const CompleteProfileScreen()),
       );
-    } else {
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text(result['error']),
-          backgroundColor: Colors.red,
-        ),
-      );
+    } catch (e) {
+      setState(() => _isLoading = false);
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text('Error: $e'),
+            backgroundColor: Colors.red,
+          ),
+        );
+      }
     }
   }
 
@@ -92,28 +110,6 @@ class _StudentSignupScreenState extends State<StudentSignupScreen> {
                 ),
 
                 const SizedBox(height: 30),
-
-                // Name field
-                TextFormField(
-                  controller: _nameController,
-                  decoration: InputDecoration(
-                    labelText: 'Full Name',
-                    prefixIcon: const Icon(Icons.person),
-                    border: OutlineInputBorder(
-                      borderRadius: BorderRadius.circular(12),
-                    ),
-                    filled: true,
-                    fillColor: Colors.white,
-                  ),
-                  validator: (value) {
-                    if (value == null || value.isEmpty) {
-                      return 'Please enter your name';
-                    }
-                    return null;
-                  },
-                ),
-
-                const SizedBox(height: 16),
 
                 // Email field
                 TextFormField(

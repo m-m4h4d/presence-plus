@@ -29,16 +29,18 @@ class StudentBroadcastService {
   /// Start broadcasting student presence
   /// 
   /// Parameters:
-  /// - rollNumber: Student's roll number (will be used as device name)
-  /// - name: Student's name (not used in advertising to save packet space)
+  /// - rollNumber: Student's roll number
+  /// - name: Student's name
+  /// - deviceName: Student's Bluetooth device name (from profile)
   /// 
-  /// The device will advertise with:
-  /// - Service UUID (16 bytes)
-  /// - Roll Number as localName (typically 6 bytes)
-  /// - Total: ~24 bytes (well within 31-byte BLE limit)
+  /// Strategy:
+  /// 1. Try with UUID + device name
+  /// 2. If fails, try with UUID + truncated roll number (last 4 digits)
+  /// 3. If fails, try without UUID + device name
   Future<bool> startBroadcasting({
     required String rollNumber,
     required String name,
+    String? deviceName,
   }) async {
     try {
       // Check if already advertising
@@ -47,58 +49,121 @@ class StudentBroadcastService {
         return true;
       }
 
-      // Use ONLY roll number to stay within 31-byte BLE packet limit
-      // BYTE MATH (for OPPO/Nokia strict enforcement):
-      // - Flags: 3 bytes
-      // - 16-bit Service UUID: 4 bytes (2 for UUID + 2 header)
-      // - Local Name (6 digits): 8 bytes (6 for text + 2 header)
-      // - TX Power: 3 bytes (may be auto-added by Android)
-      // TOTAL: ~18 bytes (well within 31-byte limit!)
-      // Note: TX Power cannot be disabled in flutter_ble_peripheral package
-      final deviceName = BluetoothConstants.formatDeviceName(rollNumber, name);
-      
       print('Starting BLE advertising...');
-      print('Service UUID (16-bit): ${BluetoothConstants.attendanceServiceUuid}');
-      print('Device Name (Roll No): $deviceName');
-      print('Packet size: Flags(3) + UUID(4) + Name(8) + TxPower(3) = ~18 bytes');
+      print('Student: $name');
+      print('Roll Number: $rollNumber');
+      print('Device Name: ${deviceName ?? "Not provided"}');
 
-      // Create advertise data with MINIMAL settings to stay within packet limit
+      // Strategy 1: Try with UUID + device name (if provided)
+      if (deviceName?.isNotEmpty == true) {
+        print('Attempt 1: UUID + Device Name');
+        if (await _tryAdvertise(
+          uuid: BluetoothConstants.attendanceServiceUuid,
+          localName: deviceName!,
+        )) {
+          print('✅ Broadcasting with UUID + Device Name: $deviceName');
+          return true;
+        }
+      }
+
+      // Strategy 2: Try with UUID + truncated roll number (last 4 digits)
+      final shortRollNumber = rollNumber.length > 4 
+          ? rollNumber.substring(rollNumber.length - 4)
+          : rollNumber;
+      
+      print('Attempt 2: UUID + Truncated Roll Number');
+      if (await _tryAdvertise(
+        uuid: BluetoothConstants.attendanceServiceUuid,
+        localName: shortRollNumber,
+      )) {
+        print('✅ Broadcasting with UUID + Roll Number: $shortRollNumber');
+        return true;
+      }
+
+      // Strategy 3: Try without UUID + device name (if provided)
+      if (deviceName?.isNotEmpty == true) {
+        print('Attempt 3: No UUID + Device Name');
+        if (await _tryAdvertise(
+          uuid: null,
+          localName: deviceName!,
+        )) {
+          print('✅ Broadcasting without UUID, Device Name: $deviceName');
+          return true;
+        }
+      }
+
+      // Strategy 4: Last resort - no UUID + truncated roll number
+      print('Attempt 4: No UUID + Truncated Roll Number');
+      if (await _tryAdvertise(
+        uuid: null,
+        localName: shortRollNumber,
+      )) {
+        print('✅ Broadcasting without UUID, Roll Number: $shortRollNumber');
+        return true;
+      }
+
+      print('❌ All advertising strategies failed');
+      return false;
+    } catch (e) {
+      print('❌ Error starting BLE advertising: $e');
+      _isAdvertising = false;
+      return false;
+    }
+  }
+
+  /// Try to advertise with given parameters
+  Future<bool> _tryAdvertise({
+    String? uuid,
+    required String localName,
+  }) async {
+    try {
+      // IMPORTANT: Stop and wait longer to ensure cleanup
+      try {
+        await _peripheral.stop();
+        await Future.delayed(const Duration(milliseconds: 1000)); // Longer wait
+      } catch (e) {
+        // Ignore stop errors
+      }
+
+      print('  UUID: ${uuid ?? "None"}');
+      print('  Name: $localName (${localName.length} chars)');
+
+      // Create advertise data
       final advertiseData = AdvertiseData(
-        serviceUuid: BluetoothConstants.attendanceServiceUuid,
-        localName: deviceName, // Only roll number (6 digits)
-        includeDeviceName: false, // Don't include system device name
+        serviceUuid: uuid,
+        localName: localName,
+        includeDeviceName: false,
       );
 
-      // Create advertise settings for better compatibility
+      // Try different power modes for compatibility
       final advertiseSettings = AdvertiseSettings(
-        advertiseMode: AdvertiseMode.advertiseModeBalanced,
-        txPowerLevel: AdvertiseTxPower.advertiseTxPowerMedium,
-        connectable: false, // Non-connectable for attendance (saves space)
+        advertiseMode: AdvertiseMode.advertiseModeLowPower,
+        txPowerLevel: AdvertiseTxPower.advertiseTxPowerUltraLow, // Ultra low for maximum compatibility
+        connectable: false,
       );
 
-      // Start advertising with minimal settings
+      // Start advertising
       await _peripheral.start(
         advertiseData: advertiseData,
         advertiseSettings: advertiseSettings,
       );
-      
+
+      // Wait longer to verify success
+      await Future.delayed(const Duration(milliseconds: 1000));
+
+      // Check if actually advertising
+      final isAdvertising = await _peripheral.isAdvertising;
+      if (!isAdvertising) {
+        print('  ❌ Not advertising after start');
+        return false;
+      }
+
       _isAdvertising = true;
-      print('✅ BLE advertising started successfully');
-      print('Broadcasting Roll Number: $deviceName');
+      print('  ✅ Success!');
       return true;
     } catch (e) {
-      print('❌ Error starting BLE advertising: $e');
+      print('  ❌ Failed: $e');
       _isAdvertising = false;
-      
-      // Check if error is due to packet size
-      if (e.toString().contains('18') || e.toString().contains('UNDOCUMENTED')) {
-        print('⚠️ Error 18: Advertising packet too large or device unsupported');
-        print('This can happen if:');
-        print('1. Roll number is too long (should be < 7 characters)');
-        print('2. Device does not support BLE advertising');
-        print('3. Android 12+ packet size restrictions');
-      }
-      
       return false;
     }
   }
@@ -108,11 +173,14 @@ class StudentBroadcastService {
     try {
       if (_isAdvertising) {
         await _peripheral.stop();
+        // Wait to ensure complete cleanup
+        await Future.delayed(const Duration(milliseconds: 1000));
         _isAdvertising = false;
         print('🛑 BLE advertising stopped');
       }
     } catch (e) {
       print('Error stopping BLE advertising: $e');
+      _isAdvertising = false;
     }
   }
 

@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
 import '../../../services/student_profile_service.dart';
 import '../../../services/auth_service.dart';
-import 'student_screen.dart';
+import 'student_dashboard_screen.dart';
 
 class StudentProfileSetupScreen extends StatefulWidget {
   const StudentProfileSetupScreen({super.key});
@@ -36,7 +36,7 @@ class _StudentProfileSetupScreenState extends State<StudentProfileSetupScreen> {
       if (mounted) {
         Navigator.pushReplacement(
           context,
-          MaterialPageRoute(builder: (_) => const StudentScreen()),
+          MaterialPageRoute(builder: (_) => const StudentDashboardScreen()),
         );
       }
     } catch (e) {

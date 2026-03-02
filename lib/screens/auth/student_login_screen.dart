@@ -1,6 +1,9 @@
 import 'package:flutter/material.dart';
+import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:firebase_auth/firebase_auth.dart';
 import '../../services/auth_service.dart';
-import '../mobile/student/student_screen.dart';
+import '../mobile/student/student_dashboard_screen.dart';
+import '../mobile/student/complete_profile_screen.dart';
 import 'student_signup_screen.dart';
 
 class StudentLoginScreen extends StatefulWidget {
@@ -41,11 +44,28 @@ class _StudentLoginScreenState extends State<StudentLoginScreen> {
     if (!mounted) return;
 
     if (result['success']) {
-      // Navigate to student screen
-      Navigator.pushReplacement(
-        context,
-        MaterialPageRoute(builder: (_) => const StudentScreen()),
-      );
+      // Check if student profile exists
+      final user = FirebaseAuth.instance.currentUser;
+      if (user != null) {
+        final studentDoc = await FirebaseFirestore.instance
+            .collection('students')
+            .doc(user.uid)
+            .get();
+
+        if (!studentDoc.exists) {
+          // Profile doesn't exist, go to complete profile screen
+          Navigator.pushReplacement(
+            context,
+            MaterialPageRoute(builder: (_) => const CompleteProfileScreen()),
+          );
+        } else {
+          // Profile exists, go to dashboard
+          Navigator.pushReplacement(
+            context,
+            MaterialPageRoute(builder: (_) => const StudentDashboardScreen()),
+          );
+        }
+      }
     } else {
       // Show error
       ScaffoldMessenger.of(context).showSnackBar(

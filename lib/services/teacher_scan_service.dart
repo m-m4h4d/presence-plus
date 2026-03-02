@@ -77,9 +77,9 @@ class TeacherScanService {
   /// Start scanning for student devices
   /// 
   /// This will:
-  /// 1. Scan for ALL nearby Bluetooth devices (no UUID filter for compatibility)
-  /// 2. Match devices by name pattern or known device IDs
-  /// 3. Parse student info from device names
+  /// 1. Try scanning with UUID filter first
+  /// 2. If no devices found after 10 seconds, scan without UUID filter
+  /// 3. Match devices by name pattern or known device IDs
   /// 4. Automatically restart scan every 45 seconds to clear cache
   Future<bool> startScanning({bool useUuidFilter = true}) async {
     try {
@@ -103,26 +103,14 @@ class TeacherScanService {
       _isScanning = true;
 
       print('🔍 Starting BLE scan...');
-      if (useUuidFilter) {
-        print('Filtering by UUID (16-bit): ${BluetoothConstants.attendanceServiceUuid}');
-      } else {
-        print('Scanning ALL devices (no UUID filter for compatibility)');
-      }
+      print('Strategy: Try with UUID filter first, then without if needed');
 
-      // Start scan with or without UUID filter
-      if (useUuidFilter) {
-        await FlutterBluePlus.startScan(
-          withServices: [Guid(BluetoothConstants.attendanceServiceUuid)],
-          timeout: Duration(seconds: BluetoothConstants.scanTimeoutSeconds),
-          androidUsesFineLocation: true,
-        );
-      } else {
-        // Scan without UUID filter for devices that don't support advertising
-        await FlutterBluePlus.startScan(
-          timeout: Duration(seconds: BluetoothConstants.scanTimeoutSeconds),
-          androidUsesFineLocation: true,
-        );
-      }
+      // Start scan WITH UUID filter
+      await FlutterBluePlus.startScan(
+        withServices: [Guid(BluetoothConstants.attendanceServiceUuid)],
+        timeout: Duration(seconds: BluetoothConstants.scanTimeoutSeconds),
+        androidUsesFineLocation: true,
+      );
 
       // Listen to scan results
       _scanSubscription = FlutterBluePlus.scanResults.listen((results) {
@@ -130,6 +118,14 @@ class TeacherScanService {
           _processScannedDevice(result);
         }
         _studentsController.add(Map.from(_detectedStudents));
+      });
+
+      // After 10 seconds, if no devices found, try without UUID filter
+      Future.delayed(const Duration(seconds: 10), () async {
+        if (_isScanning && _detectedStudents.isEmpty) {
+          print('⚠️ No devices found with UUID filter, trying without filter...');
+          await _restartScanWithoutFilter();
+        }
       });
 
       // Setup automatic restart every 45 seconds to clear Bluetooth cache
@@ -141,6 +137,24 @@ class TeacherScanService {
       print('❌ Error starting BLE scan: $e');
       _isScanning = false;
       return false;
+    }
+  }
+
+  /// Restart scan without UUID filter
+  Future<void> _restartScanWithoutFilter() async {
+    try {
+      await FlutterBluePlus.stopScan();
+      await Future.delayed(const Duration(milliseconds: 500));
+      
+      print('🔍 Scanning ALL devices (no UUID filter)');
+      await FlutterBluePlus.startScan(
+        timeout: Duration(seconds: BluetoothConstants.scanTimeoutSeconds),
+        androidUsesFineLocation: true,
+      );
+      
+      print('✅ Scan restarted without filter');
+    } catch (e) {
+      print('Error restarting scan: $e');
     }
   }
 
@@ -161,48 +175,32 @@ class TeacherScanService {
       deviceName = result.device.platformName;
     }
 
-    // Log ALL detected devices with full details
-    print('📱 Detected device: $deviceName (ID: $deviceId, RSSI: ${result.rssi})');
-    print('   advName: "${result.advertisementData.advName}"');
-    print('   localName: "${result.advertisementData.localName}"');
-    print('   platformName: "${result.device.platformName}"');
-    print('   serviceUuids: ${result.advertisementData.serviceUuids}');
-    print('   manufacturerData: ${result.advertisementData.manufacturerData}');
+    // Skip devices with no name
+    if (deviceName.isEmpty) {
+      return;
+    }
 
-    // Parse device name - now it's just the roll number
-    final parsed = BluetoothConstants.parseDeviceName(deviceName);
+    // Check if device is advertising our service UUID
+    final hasOurService = result.advertisementData.serviceUuids
+        .any((uuid) => uuid.toString().toUpperCase().contains('FF01'));
+
+    // Log devices with our UUID OR devices that look like student devices
+    final looksLikeStudent = deviceName.length >= 4 && deviceName.length <= 20;
     
-    if (parsed != null && parsed['rollNumber']!.isNotEmpty) {
-      final rollNumber = parsed['rollNumber']!;
+    if (hasOurService || looksLikeStudent) {
+      print('📱 Device detected: $deviceName (UUID: $hasOurService, ID: $deviceId, RSSI: ${result.rssi})');
       
-      // Create student entry with roll number
-      // Name will be looked up from enrolled students list
+      // Store the detected device with its name
       final student = DetectedStudent(
-        rollNumber: rollNumber,
-        name: rollNumber, // Placeholder, will be matched with enrolled students
+        rollNumber: deviceName, // Store the device name or roll number
+        name: deviceName,
         deviceId: deviceId,
         rssi: result.rssi,
         lastSeen: DateTime.now(),
       );
 
       _detectedStudents[deviceId] = student;
-      print('✅ Student detected: Roll No: $rollNumber');
-    } else {
-      // Log devices that don't match our format
-      if (deviceName.isNotEmpty && deviceName.length <= 20) {
-        // Could be a student device, log it
-        print('⚠️ Possible student device: $deviceName (doesn\'t match expected format)');
-        
-        // Still add it to detected devices for manual matching
-        final student = DetectedStudent(
-          rollNumber: deviceName, // Use device name as identifier
-          name: deviceName,
-          deviceId: deviceId,
-          rssi: result.rssi,
-          lastSeen: DateTime.now(),
-        );
-        _detectedStudents[deviceId] = student;
-      }
+      print('✅ Device added: $deviceName');
     }
   }
 
@@ -235,6 +233,7 @@ class TeacherScanService {
         );
       } else {
         await FlutterBluePlus.startScan(
+          withServices: [Guid(BluetoothConstants.attendanceServiceUuid)],
           timeout: Duration(seconds: BluetoothConstants.scanTimeoutSeconds),
           androidUsesFineLocation: true,
         );

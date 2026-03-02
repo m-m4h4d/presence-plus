@@ -29,14 +29,38 @@ class _StudentScreenState extends State<StudentScreen> {
 
   @override
   void dispose() {
+    _broadcastService.stopBroadcasting();
     _broadcastService.dispose();
     super.dispose();
   }
 
-  @override
-  void dispose() {
-    _stopAdvertising();
-    super.dispose();
+  Future<void> _checkProfile() async {
+    try {
+      final user = AuthService().currentUser;
+      if (user == null) {
+        if (mounted) {
+          Navigator.pushReplacement(
+            context,
+            MaterialPageRoute(builder: (_) => const RoleSelectionScreen()),
+          );
+        }
+        return;
+      }
+
+      final profile = await StudentProfileService().getProfile(user.uid);
+      
+      setState(() {
+        _profile = profile;
+        _profileLoading = false;
+      });
+    } catch (e) {
+      setState(() => _profileLoading = false);
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('Error loading profile: $e')),
+        );
+      }
+    }
   }
 
   Future<void> _startBroadcasting() async {
@@ -64,7 +88,6 @@ class _StudentScreenState extends State<StudentScreen> {
       }
       return;
     }
-  }
 
     // Start broadcasting
     final success = await _broadcastService.startBroadcasting(
@@ -96,357 +119,14 @@ class _StudentScreenState extends State<StudentScreen> {
       }
     } else {
       if (mounted) {
-        // Show detailed error dialog
-        showDialog(
-          context: context,
-          builder: (context) => AlertDialog(
-            title: Row(
-              children: [
-                Icon(Icons.warning, color: Colors.orange[600]),
-                const SizedBox(width: 8),
-                const Text('Broadcasting Failed'),
-              ],
-            ),
-            content: SingleChildScrollView(
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  const Text(
-                    'Failed to start BLE advertising.',
-                    style: TextStyle(fontWeight: FontWeight.w600),
-                  ),
-                  const SizedBox(height: 16),
-                  Container(
-                    padding: const EdgeInsets.all(12),
-                    decoration: BoxDecoration(
-                      color: Colors.orange[50],
-                      borderRadius: BorderRadius.circular(8),
-                      border: Border.all(color: Colors.orange[200]!),
-                    ),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Row(
-                          children: [
-                            Icon(Icons.info, color: Colors.orange[600], size: 20),
-                            const SizedBox(width: 8),
-                            const Text(
-                              'Possible Causes',
-                              style: TextStyle(fontWeight: FontWeight.bold),
-                            ),
-                          ],
-                        ),
-                        const SizedBox(height: 8),
-                        const Text('• Device doesn\'t support BLE advertising'),
-                        const Text('• Android 12+ packet size restrictions'),
-                        const Text('• Bluetooth cache needs clearing'),
-                      ],
-                    ),
-                  ),
-                  const SizedBox(height: 16),
-                  Container(
-                    padding: const EdgeInsets.all(12),
-                    decoration: BoxDecoration(
-                      color: Colors.blue[50],
-                      borderRadius: BorderRadius.circular(8),
-                      border: Border.all(color: Colors.blue[200]!),
-                    ),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Row(
-                          children: [
-                            Icon(Icons.lightbulb, color: Colors.blue[600], size: 20),
-                            const SizedBox(width: 8),
-                            const Text(
-                              'Try These Solutions',
-                              style: TextStyle(fontWeight: FontWeight.bold),
-                            ),
-                          ],
-                        ),
-                        const SizedBox(height: 8),
-                        const Text('1. Turn Bluetooth OFF then ON'),
-                        const Text('2. Restart the app'),
-                        const Text('3. Clear Bluetooth cache in Settings'),
-                        const Text('4. Make device discoverable instead'),
-                      ],
-                    ),
-                  ),
-                  const SizedBox(height: 16),
-                  const Text(
-                    'Alternative: Make your device discoverable in Bluetooth settings. The teacher can still detect you.',
-                    style: TextStyle(fontSize: 12, fontStyle: FontStyle.italic),
-                  ),
-                ],
-              ),
-            ),
-            actions: [
-              TextButton(
-                onPressed: () => Navigator.pop(context),
-                child: const Text('Cancel'),
-              ),
-              ElevatedButton(
-                onPressed: () {
-                  Navigator.pop(context);
-                  _showDiscoverabilityInstructions();
-                },
-                style: ElevatedButton.styleFrom(
-                  backgroundColor: Colors.blue[600],
-                  foregroundColor: Colors.white,
-                ),
-                child: const Text('Show Alternative'),
-              ),
-            ],
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text('Failed to start broadcasting. Please try again.'),
+            backgroundColor: Colors.red,
           ),
-          content: const Text('Enable Bluetooth for attendance?'),
-          actions: [
-            TextButton(
-              onPressed: () => Navigator.pop(context, false),
-              child: const Text('Cancel'),
-            ),
-            ElevatedButton(
-              onPressed: () => Navigator.pop(context, true),
-              style: ElevatedButton.styleFrom(
-                backgroundColor: Colors.blue,
-                foregroundColor: Colors.white,
-              ),
-              child: const Text('Enable'),
-            ),
-          ],
-        ),
-      );
-
-      if (shouldEnable == true) {
-        await _enableBluetooth();
-        
-        // Check again after enabling
-        await _checkBluetoothState();
-        
-        if (!bluetoothEnabled) {
-          if (mounted) {
-            ScaffoldMessenger.of(context).showSnackBar(
-              const SnackBar(
-                content: Text('Enable Bluetooth in Settings'),
-                backgroundColor: Colors.orange,
-              ),
-            );
-          }
-          return;
-        }
-      } else {
-        return;
+        );
       }
     }
-
-    setState(() {
-      isAdvertising = true;
-      _connectionAttempts = 0;
-    });
-
-    // Start multiple broadcasting methods
-    _startMultipleAdvertising();
-
-    // Auto-refresh discoverability every 4 minutes
-    _advertisingTimer = Timer.periodic(const Duration(minutes: 4), (timer) {
-      if (isAdvertising) {
-        _refreshDiscoverability();
-      }
-    });
-
-    if (mounted) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Row(
-            children: [
-              const Icon(Icons.broadcast_on_personal, color: Colors.white),
-              const SizedBox(width: 8),
-              const Text('Now broadcasting!'),
-            ],
-          ),
-          backgroundColor: Colors.green,
-          duration: const Duration(seconds: 3),
-        ),
-      );
-      
-      // Show the discoverability instructions automatically
-      Future.delayed(const Duration(seconds: 2), () {
-        _showDiscoverabilityInstructions();
-      });
-    }
-  }
-
-  Future<void> _startMultipleAdvertising() async {
-    // Show instructions immediately
-    if (mounted) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: const Text('IMPORTANT: Go to Bluetooth settings and make this device discoverable!'),
-          backgroundColor: Colors.orange,
-          duration: const Duration(seconds: 4),
-          action: SnackBarAction(
-            label: 'Show Steps',
-            textColor: Colors.white,
-            onPressed: _showDiscoverabilityInstructions,
-          ),
-        ),
-      );
-      
-      // Auto-show instructions after 1 second
-      Future.delayed(const Duration(seconds: 1), () {
-        _showDiscoverabilityInstructions();
-      });
-    }
-  }
-
-  void _refreshDiscoverability() {
-    setState(() {
-      _connectionAttempts++;
-    });
-    
-    if (mounted) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Row(
-            children: [
-              const Icon(Icons.refresh, color: Colors.white),
-              const SizedBox(width: 8),
-              const Text('Refreshing discoverability...'),
-            ],
-          ),
-          backgroundColor: Colors.blue,
-          duration: const Duration(seconds: 2),
-        ),
-      );
-    }
-    
-    // Restart advertising methods
-    _startMultipleAdvertising();
-  }
-
-  Future<void> _stopAdvertising() async {
-    setState(() {
-      isAdvertising = false;
-    });
-
-    // Cancel timers
-    _advertisingTimer?.cancel();
-
-    try {
-      await FlutterBluePlus.stopScan();
-    } catch (e) {
-      print('Error stopping scan: $e');
-    }
-
-    if (mounted) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Row(
-            children: [
-              const Icon(Icons.stop, color: Colors.white),
-              const SizedBox(width: 8),
-              const Text('Stopped broadcasting'),
-            ],
-          ),
-          backgroundColor: Colors.orange,
-        ),
-      );
-    }
-  }
-
-  void _showDiscoverabilityInstructions() {
-    showDialog(
-      context: context,
-      builder: (context) => AlertDialog(
-        title: Row(
-          children: [
-            Icon(Icons.bluetooth, color: Colors.blue[600]),
-            const SizedBox(width: 8),
-            const Text('Make Device Discoverable', style: TextStyle(fontSize: 16)),
-          ],
-        ),
-        content: SingleChildScrollView(
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Container(
-                padding: const EdgeInsets.all(12),
-                decoration: BoxDecoration(
-                  color: Colors.orange[50],
-                  borderRadius: BorderRadius.circular(8),
-                  border: Border.all(color: Colors.orange[200]!),
-                ),
-                child: const Text(
-                  'IMPORTANT: Your device must be discoverable for teachers to detect you!',
-                  style: TextStyle(fontWeight: FontWeight.bold),
-                ),
-              ),
-              const SizedBox(height: 16),
-              const Text(
-                'Follow these steps:',
-                style: TextStyle(fontWeight: FontWeight.w600, fontSize: 16),
-              ),
-              const SizedBox(height: 12),
-              _buildHelpStep('1', 'Open Settings app on your phone'),
-              _buildHelpStep('2', 'Tap "Bluetooth" or "Connected devices"'),
-              _buildHelpStep('3', 'Turn ON Bluetooth if it\'s off'),
-              _buildHelpStep('4', 'Tap your device name at the top'),
-              _buildHelpStep('5', 'Enable "Make device discoverable" or "Visible to other devices"'),
-              _buildHelpStep('6', 'Keep this setting ON during attendance'),
-              const SizedBox(height: 16),
-              Container(
-                padding: const EdgeInsets.all(12),
-                decoration: BoxDecoration(
-                  color: Colors.blue[50],
-                  borderRadius: BorderRadius.circular(8),
-                  border: Border.all(color: Colors.blue[200]!),
-                ),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Row(
-                      children: [
-                        Icon(Icons.info, color: Colors.blue[600], size: 20),
-                        const SizedBox(width: 8),
-                        const Text(
-                          'Your Device Info',
-                          style: TextStyle(fontWeight: FontWeight.bold),
-                        ),
-                      ],
-                    ),
-                    const SizedBox(height: 8),
-                    if (_profile != null) ...[
-                      Text('Name: ${_profile!.name}'),
-                      Text('Roll No: ${_profile!.rollNumber}'),
-                      const SizedBox(height: 4),
-                      const Text(
-                        'Teacher will see your device name in the scan list',
-                        style: TextStyle(fontSize: 12, fontStyle: FontStyle.italic),
-                      ),
-                    ],
-                  ],
-                ),
-              ),
-            ],
-          ),
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(context),
-            child: const Text('Close'),
-          ),
-          ElevatedButton(
-            onPressed: () => Navigator.pop(context),
-            style: ElevatedButton.styleFrom(
-              backgroundColor: Colors.blue[600],
-              foregroundColor: Colors.white,
-            ),
-            child: const Text('Got it!'),
-          ),
-        ],
-      ),
-    );
   }
 
   Future<void> _stopBroadcasting() async {
@@ -607,7 +287,6 @@ class _StudentScreenState extends State<StudentScreen> {
   }
 
   Future<bool> _onWillPop() async {
-    // Close the app instead of going back to login
     SystemNavigator.pop();
     return false;
   }
@@ -1036,16 +715,5 @@ class _StudentScreenState extends State<StudentScreen> {
         ],
       ),
     );
-  }
-
-  @override
-  void dispose() {
-    _advertisingTimer?.cancel();
-    
-    if (isAdvertising) {
-      FlutterBluePlus.stopScan();
-    }
-    
-    super.dispose();
   }
 }
