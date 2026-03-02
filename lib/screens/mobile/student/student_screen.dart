@@ -1,11 +1,9 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
-import 'package:flutter_blue_plus/flutter_blue_plus.dart';
-import 'package:permission_handler/permission_handler.dart';
-import 'dart:io';
 import 'dart:async';
 import '../../../services/auth_service.dart';
 import '../../../services/student_profile_service.dart';
+import '../../../services/student_broadcast_service.dart';
 import '../../../models/student_profile.dart';
 import '../role_selection_screen.dart';
 import 'student_profile_setup_screen.dart';
@@ -19,10 +17,9 @@ class StudentScreen extends StatefulWidget {
 }
 
 class _StudentScreenState extends State<StudentScreen> {
+  final StudentBroadcastService _broadcastService = StudentBroadcastService();
+  
   bool isAdvertising = false;
-  bool bluetoothEnabled = false;
-  Timer? _advertisingTimer;
-  int _connectionAttempts = 0;
   StudentProfile? _profile;
   bool _profileLoading = true;
 
@@ -30,7 +27,12 @@ class _StudentScreenState extends State<StudentScreen> {
   void initState() {
     super.initState();
     _checkProfile();
-    _checkBluetoothState();
+  }
+
+  @override
+  void dispose() {
+    _broadcastService.dispose();
+    super.dispose();
   }
 
   Future<void> _checkProfile() async {
@@ -51,252 +53,167 @@ class _StudentScreenState extends State<StudentScreen> {
     }
   }
 
-  Future<void> _checkBluetoothState() async {
-    try {
-      // Listen to Bluetooth state changes continuously
-      FlutterBluePlus.adapterState.listen((state) {
-        if (mounted) {
-          setState(() {
-            bluetoothEnabled = state == BluetoothAdapterState.on;
-          });
-        }
-      });
-      
-      // Also check current state
-      final state = await FlutterBluePlus.adapterState.first;
-      setState(() {
-        bluetoothEnabled = state == BluetoothAdapterState.on;
-      });
-    } catch (e) {
-      print('Error checking Bluetooth state: $e');
+  Future<void> _startBroadcasting() async {
+    if (_profile == null) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('Profile not loaded. Please try again.'),
+          backgroundColor: Colors.red,
+        ),
+      );
+      return;
     }
-  }
 
-  Future<void> _enableBluetooth() async {
-    try {
-      if (Platform.isAndroid) {
-        // Request to turn on Bluetooth
-        await FlutterBluePlus.turnOn();
-        
-        // Wait a bit for Bluetooth to turn on
-        await Future.delayed(const Duration(seconds: 2));
-        
-        // Check state again
-        await _checkBluetoothState();
-        
-        if (bluetoothEnabled && mounted) {
-          ScaffoldMessenger.of(context).showSnackBar(
-            const SnackBar(
-              content: Text('Bluetooth enabled!'),
-              backgroundColor: Colors.green,
-            ),
-          );
-        }
-      }
-    } catch (e) {
-      if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(
-            content: Text('Enable Bluetooth in Settings'),
-            backgroundColor: Colors.orange,
-          ),
-        );
-      }
-    }
-  }
-
-  Future<void> _requestPermissions() async {
-    Map<Permission, PermissionStatus> statuses = await [
-      Permission.bluetoothAdvertise,
-      Permission.bluetoothConnect,
-      Permission.bluetoothScan,
-      Permission.location,
-    ].request();
-
-    bool allGranted = statuses.values.every((status) => status.isGranted);
-    
-    if (!allGranted) {
+    // Request permissions
+    final permissionsGranted = await _broadcastService.requestPermissions();
+    if (!permissionsGranted) {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
           const SnackBar(
             content: Text('Bluetooth permissions are required for attendance'),
             backgroundColor: Colors.red,
+            duration: Duration(seconds: 4),
           ),
         );
       }
-    }
-  }
-
-  Future<void> _startAdvertising() async {
-    await _requestPermissions();
-    
-    // Check Bluetooth state first
-    await _checkBluetoothState();
-    
-    if (!bluetoothEnabled) {
-      // Try to enable Bluetooth automatically
-      final shouldEnable = await showDialog<bool>(
-        context: context,
-        builder: (context) => AlertDialog(
-          title: const Row(
-            children: [
-              Icon(Icons.bluetooth_disabled, color: Colors.orange),
-              SizedBox(width: 8),
-              Expanded(child: Text('Bluetooth Off')),
-            ],
-          ),
-          content: const Text('Enable Bluetooth for attendance?'),
-          actions: [
-            TextButton(
-              onPressed: () => Navigator.pop(context, false),
-              child: const Text('Cancel'),
-            ),
-            ElevatedButton(
-              onPressed: () => Navigator.pop(context, true),
-              style: ElevatedButton.styleFrom(
-                backgroundColor: Colors.blue,
-                foregroundColor: Colors.white,
-              ),
-              child: const Text('Enable'),
-            ),
-          ],
-        ),
-      );
-
-      if (shouldEnable == true) {
-        await _enableBluetooth();
-        
-        // Check again after enabling
-        await _checkBluetoothState();
-        
-        if (!bluetoothEnabled) {
-          if (mounted) {
-            ScaffoldMessenger.of(context).showSnackBar(
-              const SnackBar(
-                content: Text('Enable Bluetooth in Settings'),
-                backgroundColor: Colors.orange,
-              ),
-            );
-          }
-          return;
-        }
-      } else {
-        return;
-      }
+      return;
     }
 
-    setState(() {
-      isAdvertising = true;
-      _connectionAttempts = 0;
-    });
+    // Start broadcasting
+    final success = await _broadcastService.startBroadcasting(
+      rollNumber: _profile!.rollNumber,
+      name: _profile!.name,
+    );
 
-    // Start multiple broadcasting methods
-    _startMultipleAdvertising();
-
-    // Auto-refresh discoverability every 4 minutes
-    _advertisingTimer = Timer.periodic(const Duration(minutes: 4), (timer) {
-      if (isAdvertising) {
-        _refreshDiscoverability();
-      }
-    });
-
-    if (mounted) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Row(
-            children: [
-              const Icon(Icons.broadcast_on_personal, color: Colors.white),
-              const SizedBox(width: 8),
-              const Text('Now broadcasting!'),
-            ],
-          ),
-          backgroundColor: Colors.green,
-          duration: const Duration(seconds: 3),
-        ),
-      );
-      
-      // Show the discoverability instructions automatically
-      Future.delayed(const Duration(seconds: 2), () {
-        _showDiscoverabilityInstructions();
+    if (success) {
+      setState(() {
+        isAdvertising = true;
       });
-    }
-  }
 
-  Future<void> _startMultipleAdvertising() async {
-    // Show instructions immediately
-    if (mounted) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: const Text('IMPORTANT: Go to Bluetooth settings and make this device discoverable!'),
-          backgroundColor: Colors.orange,
-          duration: const Duration(seconds: 4),
-          action: SnackBarAction(
-            label: 'Show Steps',
-            textColor: Colors.white,
-            onPressed: _showDiscoverabilityInstructions,
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Row(
+              children: [
+                Icon(Icons.broadcast_on_personal, color: Colors.white),
+                SizedBox(width: 8),
+                Expanded(
+                  child: Text('Broadcasting started! Teachers can now detect you.'),
+                ),
+              ],
+            ),
+            backgroundColor: Colors.green,
+            duration: Duration(seconds: 3),
           ),
-        ),
-      );
-      
-      // Auto-show instructions after 1 second
-      Future.delayed(const Duration(seconds: 1), () {
-        _showDiscoverabilityInstructions();
-      });
-    }
-  }
-
-  void _refreshDiscoverability() {
-    setState(() {
-      _connectionAttempts++;
-    });
-    
-    if (mounted) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Row(
-            children: [
-              const Icon(Icons.refresh, color: Colors.white),
-              const SizedBox(width: 8),
-              const Text('Refreshing discoverability...'),
+        );
+      }
+    } else {
+      if (mounted) {
+        // Show detailed error dialog
+        showDialog(
+          context: context,
+          builder: (context) => AlertDialog(
+            title: Row(
+              children: [
+                Icon(Icons.warning, color: Colors.orange[600]),
+                const SizedBox(width: 8),
+                const Text('Broadcasting Failed'),
+              ],
+            ),
+            content: SingleChildScrollView(
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  const Text(
+                    'Failed to start BLE advertising.',
+                    style: TextStyle(fontWeight: FontWeight.w600),
+                  ),
+                  const SizedBox(height: 16),
+                  Container(
+                    padding: const EdgeInsets.all(12),
+                    decoration: BoxDecoration(
+                      color: Colors.orange[50],
+                      borderRadius: BorderRadius.circular(8),
+                      border: Border.all(color: Colors.orange[200]!),
+                    ),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Row(
+                          children: [
+                            Icon(Icons.info, color: Colors.orange[600], size: 20),
+                            const SizedBox(width: 8),
+                            const Text(
+                              'Possible Causes',
+                              style: TextStyle(fontWeight: FontWeight.bold),
+                            ),
+                          ],
+                        ),
+                        const SizedBox(height: 8),
+                        const Text('• Device doesn\'t support BLE advertising'),
+                        const Text('• Android 12+ packet size restrictions'),
+                        const Text('• Bluetooth cache needs clearing'),
+                      ],
+                    ),
+                  ),
+                  const SizedBox(height: 16),
+                  Container(
+                    padding: const EdgeInsets.all(12),
+                    decoration: BoxDecoration(
+                      color: Colors.blue[50],
+                      borderRadius: BorderRadius.circular(8),
+                      border: Border.all(color: Colors.blue[200]!),
+                    ),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Row(
+                          children: [
+                            Icon(Icons.lightbulb, color: Colors.blue[600], size: 20),
+                            const SizedBox(width: 8),
+                            const Text(
+                              'Try These Solutions',
+                              style: TextStyle(fontWeight: FontWeight.bold),
+                            ),
+                          ],
+                        ),
+                        const SizedBox(height: 8),
+                        const Text('1. Turn Bluetooth OFF then ON'),
+                        const Text('2. Restart the app'),
+                        const Text('3. Clear Bluetooth cache in Settings'),
+                        const Text('4. Make device discoverable instead'),
+                      ],
+                    ),
+                  ),
+                  const SizedBox(height: 16),
+                  const Text(
+                    'Alternative: Make your device discoverable in Bluetooth settings. The teacher can still detect you.',
+                    style: TextStyle(fontSize: 12, fontStyle: FontStyle.italic),
+                  ),
+                ],
+              ),
+            ),
+            actions: [
+              TextButton(
+                onPressed: () => Navigator.pop(context),
+                child: const Text('Cancel'),
+              ),
+              ElevatedButton(
+                onPressed: () {
+                  Navigator.pop(context);
+                  _showDiscoverabilityInstructions();
+                },
+                style: ElevatedButton.styleFrom(
+                  backgroundColor: Colors.blue[600],
+                  foregroundColor: Colors.white,
+                ),
+                child: const Text('Show Alternative'),
+              ),
             ],
           ),
-          backgroundColor: Colors.blue,
-          duration: const Duration(seconds: 2),
-        ),
-      );
-    }
-    
-    // Restart advertising methods
-    _startMultipleAdvertising();
-  }
-
-  Future<void> _stopAdvertising() async {
-    setState(() {
-      isAdvertising = false;
-    });
-
-    // Cancel timers
-    _advertisingTimer?.cancel();
-
-    try {
-      await FlutterBluePlus.stopScan();
-    } catch (e) {
-      print('Error stopping scan: $e');
-    }
-
-    if (mounted) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Row(
-            children: [
-              const Icon(Icons.stop, color: Colors.white),
-              const SizedBox(width: 8),
-              const Text('Stopped broadcasting'),
-            ],
-          ),
-          backgroundColor: Colors.orange,
-        ),
-      );
+        );
+      }
     }
   }
 
@@ -307,11 +224,126 @@ class _StudentScreenState extends State<StudentScreen> {
         title: Row(
           children: [
             Icon(Icons.bluetooth, color: Colors.blue[600]),
-            const SizedBox(width: 4),
-            const Text(
-              'Make Device Discoverable',
-              style: TextStyle(fontSize: 16), // Add your desired size here
+            const SizedBox(width: 8),
+            const Text('Make Device Discoverable', style: TextStyle(fontSize: 16)),
+          ],
+        ),
+        content: SingleChildScrollView(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Container(
+                padding: const EdgeInsets.all(12),
+                decoration: BoxDecoration(
+                  color: Colors.orange[50],
+                  borderRadius: BorderRadius.circular(8),
+                  border: Border.all(color: Colors.orange[200]!),
+                ),
+                child: const Text(
+                  'IMPORTANT: Your device must be discoverable for teachers to detect you!',
+                  style: TextStyle(fontWeight: FontWeight.bold),
+                ),
+              ),
+              const SizedBox(height: 16),
+              const Text(
+                'Follow these steps:',
+                style: TextStyle(fontWeight: FontWeight.w600, fontSize: 16),
+              ),
+              const SizedBox(height: 12),
+              _buildHelpStep('1', 'Open Settings app on your phone'),
+              _buildHelpStep('2', 'Tap "Bluetooth" or "Connected devices"'),
+              _buildHelpStep('3', 'Turn ON Bluetooth if it\'s off'),
+              _buildHelpStep('4', 'Tap your device name at the top'),
+              _buildHelpStep('5', 'Enable "Make device discoverable" or "Visible to other devices"'),
+              _buildHelpStep('6', 'Keep this setting ON during attendance'),
+              const SizedBox(height: 16),
+              Container(
+                padding: const EdgeInsets.all(12),
+                decoration: BoxDecoration(
+                  color: Colors.blue[50],
+                  borderRadius: BorderRadius.circular(8),
+                  border: Border.all(color: Colors.blue[200]!),
+                ),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Row(
+                      children: [
+                        Icon(Icons.info, color: Colors.blue[600], size: 20),
+                        const SizedBox(width: 8),
+                        const Text(
+                          'Your Device Info',
+                          style: TextStyle(fontWeight: FontWeight.bold),
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: 8),
+                    if (_profile != null) ...[
+                      Text('Name: ${_profile!.name}'),
+                      Text('Roll No: ${_profile!.rollNumber}'),
+                      const SizedBox(height: 4),
+                      const Text(
+                        'Teacher will see your device name in the scan list',
+                        style: TextStyle(fontSize: 12, fontStyle: FontStyle.italic),
+                      ),
+                    ],
+                  ],
+                ),
+              ),
+            ],
+          ),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context),
+            child: const Text('Close'),
+          ),
+          ElevatedButton(
+            onPressed: () => Navigator.pop(context),
+            style: ElevatedButton.styleFrom(
+              backgroundColor: Colors.blue[600],
+              foregroundColor: Colors.white,
             ),
+            child: const Text('Got it!'),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Future<void> _stopBroadcasting() async {
+    await _broadcastService.stopBroadcasting();
+    
+    setState(() {
+      isAdvertising = false;
+    });
+
+    if (mounted) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Row(
+            children: [
+              Icon(Icons.stop, color: Colors.white),
+              SizedBox(width: 8),
+              Text('Broadcasting stopped'),
+            ],
+          ),
+          backgroundColor: Colors.orange,
+        ),
+      );
+    }
+  }
+
+  void _showHelpDialog() {
+    showDialog(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: Row(
+          children: [
+            Icon(Icons.help_outline, color: Colors.indigo[600]),
+            const SizedBox(width: 8),
+            const Text('How It Works', style: TextStyle(fontSize: 18)),
           ],
         ),
         content: SingleChildScrollView(
@@ -327,45 +359,47 @@ class _StudentScreenState extends State<StudentScreen> {
                   border: Border.all(color: Colors.blue[200]!),
                 ),
                 child: const Text(
-                  'IMPORTANT: Your device must be discoverable for teachers to detect you!',
-                  style: TextStyle(fontWeight: FontWeight.bold),
+                  'Your device broadcasts your presence using Bluetooth Low Energy (BLE)',
+                  style: TextStyle(fontWeight: FontWeight.w500),
                 ),
               ),
               const SizedBox(height: 16),
               const Text(
-                'Follow these steps:',
-                style: TextStyle(fontWeight: FontWeight.w600, fontSize: 16),
+                'Steps for attendance:',
+                style: TextStyle(fontWeight: FontWeight.bold, fontSize: 16),
               ),
               const SizedBox(height: 12),
-              _buildInstructionStep('1', 'Open Settings app on your phone'),
-              _buildInstructionStep('2', 'Tap "Bluetooth" or "Connected devices"'),
-              _buildInstructionStep('3', 'Turn ON Bluetooth if it\'s off'),
-              _buildInstructionStep('4', 'Tap your device name at the top OR look for "Discoverable" option'),
-              _buildInstructionStep('5', 'Enable "Make device discoverable" or "Visible to other devices"'),
-              _buildInstructionStep('6', 'Keep this setting ON while using the app'),
+              _buildHelpStep('1', 'Tap "Start Broadcasting" button'),
+              _buildHelpStep('2', 'Grant Bluetooth permissions if asked'),
+              _buildHelpStep('3', 'Keep the app open and your phone nearby'),
+              _buildHelpStep('4', 'Teacher will scan and detect your device'),
+              _buildHelpStep('5', 'You\'ll be marked present automatically'),
               const SizedBox(height: 16),
               Container(
                 padding: const EdgeInsets.all(12),
                 decoration: BoxDecoration(
-                  color: Colors.orange[50],
+                  color: Colors.green[50],
                   borderRadius: BorderRadius.circular(8),
-                  border: Border.all(color: Colors.orange[200]!),
+                  border: Border.all(color: Colors.green[200]!),
                 ),
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Row(
                       children: [
-                        Icon(Icons.timer, color: Colors.orange[600], size: 20),
+                        Icon(Icons.check_circle, color: Colors.green[600], size: 20),
                         const SizedBox(width: 8),
                         const Text(
-                          'Time Limit',
+                          'Tips for Success',
                           style: TextStyle(fontWeight: FontWeight.bold),
                         ),
                       ],
                     ),
-                    const SizedBox(height: 4),
-                    const Text('Device will be discoverable for 2-5 minutes. You may need to repeat this process.'),
+                    const SizedBox(height: 8),
+                    const Text('• Keep Bluetooth enabled'),
+                    const Text('• Stay within 10 meters of teacher'),
+                    const Text('• Keep app in foreground'),
+                    const Text('• Ensure phone is not in battery saver mode'),
                   ],
                 ),
               ),
@@ -375,17 +409,6 @@ class _StudentScreenState extends State<StudentScreen> {
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(context),
-            child: const Text('Cancel'),
-          ),
-          ElevatedButton(
-            onPressed: () {
-              Navigator.pop(context);
-              // You could add logic here to open Bluetooth settings directly
-            },
-            style: ElevatedButton.styleFrom(
-              backgroundColor: Colors.blue[600],
-              foregroundColor: Colors.white,
-            ),
             child: const Text('Got it!'),
           ),
         ],
@@ -393,7 +416,7 @@ class _StudentScreenState extends State<StudentScreen> {
     );
   }
 
-  Widget _buildInstructionStep(String number, String instruction) {
+  Widget _buildHelpStep(String number, String instruction) {
     return Padding(
       padding: const EdgeInsets.only(bottom: 8),
       child: Row(
@@ -403,7 +426,7 @@ class _StudentScreenState extends State<StudentScreen> {
             width: 24,
             height: 24,
             decoration: BoxDecoration(
-              color: Colors.blue[600],
+              color: Colors.indigo[600],
               shape: BoxShape.circle,
             ),
             child: Center(
@@ -430,6 +453,11 @@ class _StudentScreenState extends State<StudentScreen> {
   }
 
   Future<void> _logout() async {
+    // Stop broadcasting before logout
+    if (isAdvertising) {
+      await _stopBroadcasting();
+    }
+    
     final authService = AuthService();
     await authService.signOut();
     
@@ -442,7 +470,6 @@ class _StudentScreenState extends State<StudentScreen> {
   }
 
   Future<bool> _onWillPop() async {
-    // Close the app instead of going back to login
     SystemNavigator.pop();
     return false;
   }
@@ -469,8 +496,6 @@ class _StudentScreenState extends State<StudentScreen> {
             _buildProfileRow('Roll Number', _profile!.rollNumber),
             const SizedBox(height: 12),
             _buildProfileRow('Email', _profile!.email),
-            const SizedBox(height: 12),
-            _buildProfileRow('Bluetooth ID', _profile!.bluetoothDeviceId),
           ],
         ),
         actions: [
@@ -542,9 +567,9 @@ class _StudentScreenState extends State<StudentScreen> {
           ),
           actions: [
             IconButton(
-              icon: const Icon(Icons.bluetooth),
-              onPressed: _showDiscoverabilityInstructions,
-              tooltip: 'Bluetooth Help',
+              icon: const Icon(Icons.help_outline),
+              onPressed: _showHelpDialog,
+              tooltip: 'Help',
             ),
           ],
         ),
@@ -631,338 +656,235 @@ class _StudentScreenState extends State<StudentScreen> {
             ],
           ),
         ),
-        body: LayoutBuilder(
-          builder: (context, constraints) {
-            return SingleChildScrollView(
-              padding: EdgeInsets.symmetric(
-                horizontal: screenWidth * 0.05,
-                vertical: 16,
-              ),
-            child: Column(
-              children: [
-            // Status Card (simplified, no animations)
-            Container(
-              width: double.infinity,
-              padding: EdgeInsets.all(screenWidth * 0.08),
-              decoration: BoxDecoration(
-                gradient: LinearGradient(
-                  colors: isAdvertising 
-                      ? [Colors.green[600]!, Colors.teal[400]!]
-                      : [Colors.grey[600]!, Colors.grey[400]!],
-                  begin: Alignment.topLeft,
-                  end: Alignment.bottomRight,
+        body: _profileLoading
+            ? const Center(child: CircularProgressIndicator())
+            : SingleChildScrollView(
+                padding: EdgeInsets.symmetric(
+                  horizontal: screenWidth * 0.05,
+                  vertical: 16,
                 ),
-                borderRadius: BorderRadius.circular(20),
-                boxShadow: [
-                  BoxShadow(
-                    color: (isAdvertising ? Colors.green : Colors.grey).withOpacity(0.4),
-                    blurRadius: 15,
-                    offset: const Offset(0, 8),
-                  ),
-                ],
-              ),
-              child: Column(
-                children: [
-                  // Broadcasting Icon (no animation)
-                  Container(
-                    padding: EdgeInsets.all(screenWidth * 0.04),
-                    decoration: BoxDecoration(
-                      color: Colors.white.withOpacity(0.2),
-                      shape: BoxShape.circle,
-                    ),
-                    child: Icon(
-                      isAdvertising ? Icons.broadcast_on_personal : Icons.bluetooth_disabled,
-                      size: screenWidth * 0.16,
-                      color: Colors.white,
-                    ),
-                  ),
-                  SizedBox(height: 12),
-                  Text(
-                    isAdvertising ? 'DEVICE DISCOVERABLE' : 'READY TO BE DISCOVERED',
-                    style: TextStyle(
-                      color: Colors.white,
-                      fontSize: screenWidth * 0.05,
-                      fontWeight: FontWeight.bold,
-                      letterSpacing: 1.2,
-                    ),
-                    textAlign: TextAlign.center,
-                  ),
-                  SizedBox(height: 8),
-                  Text(
-                    isAdvertising 
-                        ? 'Your device can be found by teachers\nMake sure Bluetooth is discoverable!'
-                        : 'Enable discoverable mode to be found',
-                    style: TextStyle(
-                      color: Colors.white70,
-                      fontSize: screenWidth * 0.04,
-                    ),
-                    textAlign: TextAlign.center,
-                  ),
-                  if (isAdvertising && _connectionAttempts > 0) ...[
-                    SizedBox(height: 8),
-                    Container(
-                      padding: EdgeInsets.symmetric(
-                        horizontal: screenWidth * 0.03,
-                        vertical: 6,
-                      ),
-                      decoration: BoxDecoration(
-                        color: Colors.white.withOpacity(0.2),
-                        borderRadius: BorderRadius.circular(20),
-                      ),
-                      child: Text(
-                        'Refreshed ${_connectionAttempts}x',
-                        style: TextStyle(
-                          color: Colors.white,
-                          fontSize: screenWidth * 0.03,
-                          fontWeight: FontWeight.w500,
-                        ),
-                      ),
-                    ),
-                  ],
-                ],
-              ),
-            ),
-
-                  SizedBox(height: 20),
-
-                  // Bluetooth Status Card
-                  _buildInfoCard(
-                    icon: bluetoothEnabled ? Icons.bluetooth : Icons.bluetooth_disabled,
-                    title: 'Bluetooth Status',
-                    value: bluetoothEnabled ? 'Enabled' : 'Disabled',
-                    color: bluetoothEnabled ? Colors.green : Colors.red,
-                  ),
-
-                  SizedBox(height: 16),
-
-                  // Connection Status Card
-                  if (isAdvertising)
+                child: Column(
+                  children: [
+                    // Status Card
                     Container(
                       width: double.infinity,
-                      padding: EdgeInsets.all(screenWidth * 0.05),
+                      padding: EdgeInsets.all(screenWidth * 0.08),
                       decoration: BoxDecoration(
-                        color: Colors.white,
-                        borderRadius: BorderRadius.circular(16),
-                        border: Border.all(color: Colors.green[200]!),
+                        gradient: LinearGradient(
+                          colors: isAdvertising 
+                              ? [Colors.green[600]!, Colors.teal[400]!]
+                              : [Colors.grey[600]!, Colors.grey[400]!],
+                          begin: Alignment.topLeft,
+                          end: Alignment.bottomRight,
+                        ),
+                        borderRadius: BorderRadius.circular(20),
                         boxShadow: [
                           BoxShadow(
-                            color: Colors.green.withOpacity(0.1),
-                            blurRadius: 10,
-                            offset: const Offset(0, 4),
+                            color: (isAdvertising ? Colors.green : Colors.grey).withOpacity(0.4),
+                            blurRadius: 15,
+                            offset: const Offset(0, 8),
                           ),
                         ],
                       ),
                       child: Column(
                         children: [
-                          Row(
-                            children: [
-                              Container(
-                                padding: EdgeInsets.all(screenWidth * 0.02),
-                                decoration: BoxDecoration(
-                                  color: Colors.green[100],
-                                  shape: BoxShape.circle,
-                                ),
-                                child: Icon(Icons.wifi_tethering, color: Colors.green[600]),
-                              ),
-                              SizedBox(width: screenWidth * 0.03),
-                              Expanded(
-                                child: Column(
-                                  crossAxisAlignment: CrossAxisAlignment.start,
-                                  children: [
-                                    Text(
-                                      'Broadcasting Status',
-                                      style: TextStyle(
-                                        fontWeight: FontWeight.bold,
-                                        fontSize: screenWidth * 0.04,
-                                      ),
-                                    ),
-                                    Text(
-                                      'Your device is discoverable to teachers',
-                                      style: TextStyle(
-                                        color: Colors.grey,
-                                        fontSize: screenWidth * 0.035,
-                                      ),
-                                    ),
-                                  ],
-                                ),
-                              ),
-                              Container(
-                                padding: EdgeInsets.symmetric(
-                                  horizontal: screenWidth * 0.03,
-                                  vertical: 6,
-                                ),
-                                decoration: BoxDecoration(
-                                  color: Colors.green,
-                                  borderRadius: BorderRadius.circular(20),
-                                ),
-                                child: Text(
-                                  'ACTIVE',
-                                  style: TextStyle(
-                                    color: Colors.white,
-                                    fontSize: screenWidth * 0.03,
-                                    fontWeight: FontWeight.bold,
-                                  ),
-                                ),
-                              ),
-                            ],
+                          Container(
+                            padding: EdgeInsets.all(screenWidth * 0.04),
+                            decoration: BoxDecoration(
+                              color: Colors.white.withOpacity(0.2),
+                              shape: BoxShape.circle,
+                            ),
+                            child: Icon(
+                              isAdvertising ? Icons.broadcast_on_personal : Icons.bluetooth_disabled,
+                              size: screenWidth * 0.16,
+                              color: Colors.white,
+                            ),
+                          ),
+                          const SizedBox(height: 12),
+                          Text(
+                            isAdvertising ? 'BROADCASTING ACTIVE' : 'READY TO BROADCAST',
+                            style: TextStyle(
+                              color: Colors.white,
+                              fontSize: screenWidth * 0.05,
+                              fontWeight: FontWeight.bold,
+                              letterSpacing: 1.2,
+                            ),
+                            textAlign: TextAlign.center,
+                          ),
+                          const SizedBox(height: 8),
+                          Text(
+                            isAdvertising 
+                                ? 'Teachers can detect your presence\nKeep this app open!'
+                                : 'Tap the button below to start',
+                            style: TextStyle(
+                              color: Colors.white70,
+                              fontSize: screenWidth * 0.04,
+                            ),
+                            textAlign: TextAlign.center,
                           ),
                         ],
                       ),
                     ),
 
-                  SizedBox(height: 20),
+                    const SizedBox(height: 24),
 
-                  // Main Action Button
-                  Container(
-                    width: double.infinity,
-                    height: 56,
-                    decoration: BoxDecoration(
-                      borderRadius: BorderRadius.circular(16),
-                      boxShadow: [
-                        BoxShadow(
-                          color: (isAdvertising ? Colors.red : Colors.green).withOpacity(0.3),
-                          blurRadius: 15,
-                          offset: const Offset(0, 8),
-                        ),
-                      ],
-                    ),
-                    child: ElevatedButton.icon(
-                      onPressed: isAdvertising ? _stopAdvertising : _startAdvertising,
-                      icon: Icon(
-                        isAdvertising ? Icons.stop_circle : Icons.play_circle_filled,
-                        size: screenWidth * 0.07,
-                      ),
-                      label: Text(
-                        isAdvertising ? 'Stop Broadcasting' : 'Start Broadcasting',
-                        style: TextStyle(
-                          fontSize: screenWidth * 0.045,
-                          fontWeight: FontWeight.bold,
-                        ),
-                      ),
-                      style: ElevatedButton.styleFrom(
-                        backgroundColor: isAdvertising ? Colors.red[500] : Colors.green[500],
-                        foregroundColor: Colors.white,
-                        shape: RoundedRectangleBorder(
+                    // Profile Info Card
+                    if (_profile != null)
+                      Container(
+                        width: double.infinity,
+                        padding: EdgeInsets.all(screenWidth * 0.05),
+                        decoration: BoxDecoration(
+                          color: Colors.white,
                           borderRadius: BorderRadius.circular(16),
+                          boxShadow: [
+                            BoxShadow(
+                              color: Colors.grey.withOpacity(0.1),
+                              blurRadius: 10,
+                              offset: const Offset(0, 4),
+                            ),
+                          ],
                         ),
-                        elevation: 0,
-                      ),
-                    ),
-                  ),
-
-                  SizedBox(height: 16),
-
-                  // Help Button
-                  SizedBox(
-                    width: double.infinity,
-                    child: OutlinedButton.icon(
-                      onPressed: _showDiscoverabilityInstructions,
-                      icon: const Icon(Icons.help_outline),
-                      label: Text(
-                        'Need Help? Tap here',
-                        style: TextStyle(fontSize: screenWidth * 0.04),
-                      ),
-                      style: OutlinedButton.styleFrom(
-                        padding: EdgeInsets.symmetric(vertical: 16),
-                        shape: RoundedRectangleBorder(
-                          borderRadius: BorderRadius.circular(12),
-                        ),
-                        side: BorderSide(color: Colors.indigo[300]!),
-                        foregroundColor: Colors.indigo[600],
-                      ),
-                    ),
-                  ),
-
-                  SizedBox(height: 20),
-
-                  // Quick Tips
-                  Container(
-                    padding: EdgeInsets.all(screenWidth * 0.05),
-                    decoration: BoxDecoration(
-                      gradient: LinearGradient(
-                        colors: [Colors.indigo[50]!, Colors.purple[50]!],
-                      ),
-                      borderRadius: BorderRadius.circular(16),
-                      border: Border.all(color: Colors.indigo[200]!),
-                    ),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Row(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
-                            Icon(Icons.lightbulb, color: Colors.indigo[600]),
-                            SizedBox(width: screenWidth * 0.02),
+                            Row(
+                              children: [
+                                Icon(Icons.person, color: Colors.indigo[600]),
+                                const SizedBox(width: 8),
+                                const Text(
+                                  'Broadcasting As',
+                                  style: TextStyle(
+                                    fontWeight: FontWeight.bold,
+                                    fontSize: 16,
+                                  ),
+                                ),
+                              ],
+                            ),
+                            const SizedBox(height: 12),
                             Text(
-                              'Quick Tips',
+                              _profile!.name,
+                              style: const TextStyle(
+                                fontSize: 18,
+                                fontWeight: FontWeight.w600,
+                              ),
+                            ),
+                            const SizedBox(height: 4),
+                            Text(
+                              'Roll No: ${_profile!.rollNumber}',
                               style: TextStyle(
-                                fontWeight: FontWeight.bold,
-                                fontSize: screenWidth * 0.04,
-                                color: Colors.indigo[800],
+                                fontSize: 14,
+                                color: Colors.grey[600],
                               ),
                             ),
                           ],
                         ),
-                        SizedBox(height: 12),
-                        _buildTip('Keep your phone close to the teacher\'s device'),
-                        _buildTip('Make sure Bluetooth is enabled'),
-                        _buildTip('Keep the app open during attendance'),
-                        _buildTip('Follow discoverability instructions if needed'),
-                      ],
+                      ),
+
+                    const SizedBox(height: 20),
+
+                    // Main Action Button
+                    Container(
+                      width: double.infinity,
+                      height: 56,
+                      decoration: BoxDecoration(
+                        borderRadius: BorderRadius.circular(16),
+                        boxShadow: [
+                          BoxShadow(
+                            color: (isAdvertising ? Colors.red : Colors.green).withOpacity(0.3),
+                            blurRadius: 15,
+                            offset: const Offset(0, 8),
+                          ),
+                        ],
+                      ),
+                      child: ElevatedButton.icon(
+                        onPressed: isAdvertising ? _stopBroadcasting : _startBroadcasting,
+                        icon: Icon(
+                          isAdvertising ? Icons.stop_circle : Icons.play_circle_filled,
+                          size: screenWidth * 0.07,
+                        ),
+                        label: Text(
+                          isAdvertising ? 'Stop Broadcasting' : 'Start Broadcasting',
+                          style: TextStyle(
+                            fontSize: screenWidth * 0.045,
+                            fontWeight: FontWeight.bold,
+                          ),
+                        ),
+                        style: ElevatedButton.styleFrom(
+                          backgroundColor: isAdvertising ? Colors.red[500] : Colors.green[500],
+                          foregroundColor: Colors.white,
+                          shape: RoundedRectangleBorder(
+                            borderRadius: BorderRadius.circular(16),
+                          ),
+                          elevation: 0,
+                        ),
+                      ),
                     ),
-                  ),
 
-                  SizedBox(height: 16),
-              ],
-            ),
-          );
-        },
-      ),
-      ),
-    );
-  }
+                    const SizedBox(height: 16),
 
-  Widget _buildInfoCard({
-    required IconData icon,
-    required String title,
-    required String value,
-    required Color color,
-  }) {
-    final screenWidth = MediaQuery.of(context).size.width;
-    
-    return Container(
-      padding: EdgeInsets.all(screenWidth * 0.04),
-      decoration: BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.circular(12),
-        boxShadow: [
-          BoxShadow(
-            color: color.withOpacity(0.1),
-            blurRadius: 10,
-            offset: const Offset(0, 4),
-          ),
-        ],
-      ),
-      child: Column(
-        children: [
-          Icon(icon, color: color, size: screenWidth * 0.08),
-          SizedBox(height: screenWidth * 0.02),
-          Text(
-            title,
-            style: TextStyle(
-              color: Colors.grey[600],
-              fontSize: screenWidth * 0.03,
-              fontWeight: FontWeight.w500,
-            ),
-          ),
-          SizedBox(height: screenWidth * 0.01),
-          Text(
-            value,
-            style: TextStyle(
-              fontWeight: FontWeight.bold,
-              fontSize: screenWidth * 0.035,
-            ),
-          ),
-        ],
+                    // Help Button
+                    SizedBox(
+                      width: double.infinity,
+                      child: OutlinedButton.icon(
+                        onPressed: _showHelpDialog,
+                        icon: const Icon(Icons.help_outline),
+                        label: Text(
+                          'How does it work?',
+                          style: TextStyle(fontSize: screenWidth * 0.04),
+                        ),
+                        style: OutlinedButton.styleFrom(
+                          padding: const EdgeInsets.symmetric(vertical: 16),
+                          shape: RoundedRectangleBorder(
+                            borderRadius: BorderRadius.circular(12),
+                          ),
+                          side: BorderSide(color: Colors.indigo[300]!),
+                          foregroundColor: Colors.indigo[600],
+                        ),
+                      ),
+                    ),
+
+                    const SizedBox(height: 20),
+
+                    // Quick Tips
+                    Container(
+                      padding: EdgeInsets.all(screenWidth * 0.05),
+                      decoration: BoxDecoration(
+                        gradient: LinearGradient(
+                          colors: [Colors.indigo[50]!, Colors.purple[50]!],
+                        ),
+                        borderRadius: BorderRadius.circular(16),
+                        border: Border.all(color: Colors.indigo[200]!),
+                      ),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Row(
+                            children: [
+                              Icon(Icons.lightbulb, color: Colors.indigo[600]),
+                              SizedBox(width: screenWidth * 0.02),
+                              Text(
+                                'Quick Tips',
+                                style: TextStyle(
+                                  fontWeight: FontWeight.bold,
+                                  fontSize: screenWidth * 0.04,
+                                  color: Colors.indigo[800],
+                                ),
+                              ),
+                            ],
+                          ),
+                          const SizedBox(height: 12),
+                          _buildTip('Keep your phone close to the teacher\'s device'),
+                          _buildTip('Make sure Bluetooth is enabled'),
+                          _buildTip('Keep the app open during attendance'),
+                          _buildTip('Disable battery saver mode for best results'),
+                        ],
+                      ),
+                    ),
+
+                    const SizedBox(height: 16),
+                  ],
+                ),
+              ),
       ),
     );
   }
@@ -997,16 +919,5 @@ class _StudentScreenState extends State<StudentScreen> {
         ],
       ),
     );
-  }
-
-  @override
-  void dispose() {
-    _advertisingTimer?.cancel();
-    
-    if (isAdvertising) {
-      FlutterBluePlus.stopScan();
-    }
-    
-    super.dispose();
   }
 }
