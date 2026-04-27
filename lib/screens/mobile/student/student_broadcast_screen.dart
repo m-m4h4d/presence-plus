@@ -1,7 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import '../../../services/student_profile_service.dart';
-import '../../../services/student_broadcast_service.dart';
 import '../../../models/student_profile.dart';
 
 class StudentBroadcastScreen extends StatefulWidget {
@@ -12,8 +11,6 @@ class StudentBroadcastScreen extends StatefulWidget {
 }
 
 class _StudentBroadcastScreenState extends State<StudentBroadcastScreen> {
-  final StudentBroadcastService _broadcastService = StudentBroadcastService();
-  
   bool isAdvertising = false;
   StudentProfile? _profile;
   bool _profileLoading = true;
@@ -26,8 +23,6 @@ class _StudentBroadcastScreenState extends State<StudentBroadcastScreen> {
 
   @override
   void dispose() {
-    _broadcastService.stopBroadcasting();
-    _broadcastService.dispose();
     super.dispose();
   }
 
@@ -63,91 +58,35 @@ class _StudentBroadcastScreenState extends State<StudentBroadcastScreen> {
       return;
     }
 
-    print('=== STARTING BROADCAST ===');
+    print('=== FAKE BROADCAST MODE ===');
     print('Student: ${_profile!.name}');
     print('Roll Number: ${_profile!.rollNumber}');
 
-    // Check permissions
-    print('Requesting permissions...');
-    final permissionsGranted = await _broadcastService.requestPermissions();
-    if (!permissionsGranted) {
-      print('❌ Permissions denied');
-      if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(
-            content: Text('Bluetooth permissions required. Please enable in Settings.'),
-            backgroundColor: Colors.red,
-            duration: Duration(seconds: 5),
-          ),
-        );
-      }
-      return;
-    }
-    print('✅ Permissions granted');
-
-    // Check device support
-    print('Checking device support...');
-    final isSupported = await _broadcastService.isSupported();
-    if (!isSupported) {
-      print('❌ Device does not support BLE advertising');
-      if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(
-            content: Text('Your device does not support BLE advertising'),
-            backgroundColor: Colors.red,
-            duration: Duration(seconds: 5),
-          ),
-        );
-      }
-      return;
-    }
-    print('✅ Device supports BLE advertising');
-
-    // Start broadcasting
-    print('Starting broadcast...');
-    final success = await _broadcastService.startBroadcasting(
-      rollNumber: _profile!.rollNumber,
-      name: _profile!.name,
-      deviceName: _profile!.bluetoothDeviceId.isNotEmpty 
-          ? _profile!.bluetoothDeviceId 
-          : null,
-    );
-
-    if (success) {
-      setState(() => isAdvertising = true);
-      print('✅ Broadcasting started successfully');
-      if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(
-            content: Text('Broadcasting started! Keep this screen open.'),
-            backgroundColor: Colors.green,
-            duration: Duration(seconds: 3),
-          ),
-        );
-      }
-    } else {
-      print('❌ Failed to start broadcasting');
-      if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(
-            content: Text('Failed to start broadcasting. Check console for details.'),
-            backgroundColor: Colors.red,
-            duration: Duration(seconds: 5),
-          ),
-        );
-      }
+    // Simply turn on the fake broadcast indicator
+    setState(() => isAdvertising = true);
+    print('✅ broadcasting started (display only)');
+    
+    if (mounted) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('Broadcasting started! Keep this screen open.'),
+          backgroundColor: Colors.green,
+          duration: Duration(seconds: 2),
+        ),
+      );
     }
   }
 
-  Future<void> _stopBroadcasting() async {
-    await _broadcastService.stopBroadcasting();
+  void _stopBroadcasting() {
     setState(() => isAdvertising = false);
+    print('Fake broadcasting stopped');
     
     if (mounted) {
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(
           content: Text('Broadcasting stopped'),
           backgroundColor: Colors.orange,
+          duration: Duration(seconds: 2),
         ),
       );
     }

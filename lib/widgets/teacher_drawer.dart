@@ -1,19 +1,78 @@
+import 'dart:io';
+import 'dart:convert';
+import 'dart:typed_data';
 import 'package:flutter/material.dart';
 import 'package:firebase_auth/firebase_auth.dart';
+import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:image_picker/image_picker.dart';
 import '../services/auth_service.dart';
 import '../screens/mobile/role_selection_screen.dart';
 import '../screens/mobile/teacher/teacher_screen.dart';
 import '../screens/mobile/teacher/manage_classes_screen.dart';
 import '../screens/mobile/teacher/attendance_records_screen.dart';
 import '../screens/mobile/teacher/teacher_profile_screen.dart';
-
-class TeacherDrawer extends StatelessWidget {
+import '../screens/settings_screen.dart';
+class TeacherDrawer extends StatefulWidget {
   const TeacherDrawer({super.key});
 
+  @override
+  State<TeacherDrawer> createState() => _TeacherDrawerState();
+}
+
+class _TeacherDrawerState extends State<TeacherDrawer> {
+  bool _isUploadingImage = false;
+
+  Future<void> _pickAndUpload() async {
+    final user = FirebaseAuth.instance.currentUser;
+    if (user == null) return;
+
+    try {
+      final XFile? image = await ImagePicker().pickImage(
+        source: ImageSource.gallery,
+        maxWidth: 512,
+        maxHeight: 512,
+        imageQuality: 75,
+      );
+      if (image == null) return;
+
+      setState(() => _isUploadingImage = true);
+
+      final bytes = await File(image.path).readAsBytes();
+      final base64Str = base64Encode(bytes);
+
+      if (base64Str.length > 900000) {
+        throw Exception('Image too large. Please pick a smaller one.');
+      }
+
+      await FirebaseFirestore.instance
+          .collection('users')
+          .doc(user.uid)
+          .set({'profileImageBase64': base64Str}, SetOptions(merge: true));
+
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text('Profile picture updated!'),
+            backgroundColor: Colors.green,
+          ),
+        );
+      }
+    } catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text('Error: $e'),
+            backgroundColor: Colors.red,
+          ),
+        );
+      }
+    } finally {
+      if (mounted) setState(() => _isUploadingImage = false);
+    }
+  }
+
   Future<void> _logout(BuildContext context) async {
-    // Capture navigator reference BEFORE any async operations
     final navigator = Navigator.of(context, rootNavigator: true);
-    
     final confirm = await showDialog<bool>(
       context: context,
       builder: (context) => AlertDialog(
@@ -32,25 +91,12 @@ class TeacherDrawer extends StatelessWidget {
         ],
       ),
     );
-
     if (confirm == true) {
-      try {
-        print('Logging out...');
-        
-        // Sign out from Firebase
-        await AuthService().signOut();
-        print('Sign out successful');
-        
-        // Navigate using the captured navigator reference
-        print('Navigating to role selection screen...');
-        navigator.pushAndRemoveUntil(
-          MaterialPageRoute(builder: (_) => const RoleSelectionScreen()),
-          (route) => false,
-        );
-        print('Navigation complete');
-      } catch (e) {
-        print('Error during logout: $e');
-      }
+      await AuthService().signOut();
+      navigator.pushAndRemoveUntil(
+        MaterialPageRoute(builder: (_) => const RoleSelectionScreen()),
+        (route) => false,
+      );
     }
   }
 
@@ -62,37 +108,106 @@ class TeacherDrawer extends StatelessWidget {
       child: ListView(
         padding: EdgeInsets.zero,
         children: [
-          UserAccountsDrawerHeader(
-            decoration: BoxDecoration(
-              gradient: LinearGradient(
-                colors: [Colors.indigo[600]!, Colors.indigo[400]!],
-              ),
-            ),
-            currentAccountPicture: CircleAvatar(
-              backgroundColor: Colors.white,
-              child: Text(
-                (user?.displayName?.isNotEmpty == true 
-                    ? user!.displayName![0] 
-                    : user?.email?[0] ?? 'T').toUpperCase(),
-                style: TextStyle(
-                  fontSize: 32,
-                  fontWeight: FontWeight.bold,
-                  color: Colors.indigo[600],
+          StreamBuilder<DocumentSnapshot>(
+            stream: user != null
+                ? FirebaseFirestore.instance
+                    .collection('users')
+                    .doc(user.uid)
+                    .snapshots()
+                : const Stream.empty(),
+            builder: (context, snapshot) {
+              MemoryImage? avatarImage;
+              if (snapshot.hasData && snapshot.data!.exists) {
+                final base64Str = (snapshot.data!.data()
+                    as Map<String, dynamic>?)?['profileImageBase64'] as String?;
+                if (base64Str != null && base64Str.isNotEmpty) {
+                  try {
+                    final Uint8List bytes = base64Decode(base64Str);
+                    avatarImage = MemoryImage(bytes);
+                  } catch (_) {}
+                }
+              }
+
+              return UserAccountsDrawerHeader(
+                decoration: BoxDecoration(
+                  gradient: LinearGradient(
+                    colors: [Colors.indigo[600]!, Colors.indigo[400]!],
+                  ),
                 ),
-              ),
-            ),
-            accountName: Text(
-              user?.displayName ?? 'Teacher',
-              style: const TextStyle(
-                fontSize: 16,
-                fontWeight: FontWeight.bold,
-              ),
-            ),
-            accountEmail: Text(
-              user?.email ?? '',
-              style: const TextStyle(fontSize: 14),
-            ),
+                currentAccountPicture: GestureDetector(
+                  onTap: _isUploadingImage ? null : _pickAndUpload,
+                  child: Stack(
+                    children: [
+                      CircleAvatar(
+                        radius: 36,
+                        backgroundColor: Colors.white,
+                        backgroundImage: avatarImage,
+                        child: avatarImage == null
+                            ? Text(
+                                (user?.displayName?.isNotEmpty == true
+                                        ? user!.displayName![0]
+                                        : user?.email?[0] ?? 'T')
+                                    .toUpperCase(),
+                                style: TextStyle(
+                                  fontSize: 28,
+                                  fontWeight: FontWeight.bold,
+                                  color: Colors.indigo[600],
+                                ),
+                              )
+                            : null,
+                      ),
+                      // Upload spinner overlay
+                      if (_isUploadingImage)
+                        Positioned.fill(
+                          child: Container(
+                            decoration: const BoxDecoration(
+                              color: Colors.black54,
+                              shape: BoxShape.circle,
+                            ),
+                            child: const Center(
+                              child: CircularProgressIndicator(
+                                color: Colors.white,
+                                strokeWidth: 2,
+                              ),
+                            ),
+                          ),
+                        ),
+                      // Camera badge
+                      if (!_isUploadingImage)
+                        Positioned(
+                          bottom: 0,
+                          right: 0,
+                          child: Container(
+                            padding: const EdgeInsets.all(4),
+                            decoration: const BoxDecoration(
+                              color: Colors.white,
+                              shape: BoxShape.circle,
+                            ),
+                            child: Icon(
+                              Icons.camera_alt,
+                              size: 14,
+                              color: Colors.indigo[600],
+                            ),
+                          ),
+                        ),
+                    ],
+                  ),
+                ),
+                accountName: Text(
+                  user?.displayName ?? 'Teacher',
+                  style: const TextStyle(
+                    fontSize: 16,
+                    fontWeight: FontWeight.bold,
+                  ),
+                ),
+                accountEmail: Text(
+                  user?.email ?? '',
+                  style: const TextStyle(fontSize: 14),
+                ),
+              );
+            },
           ),
+
           ListTile(
             leading: Icon(Icons.dashboard, color: Colors.indigo[600]),
             title: const Text('Dashboard'),
@@ -126,7 +241,8 @@ class TeacherDrawer extends StatelessWidget {
               Navigator.pop(context);
               Navigator.push(
                 context,
-                MaterialPageRoute(builder: (_) => const AttendanceRecordsScreen()),
+                MaterialPageRoute(
+                    builder: (_) => const AttendanceRecordsScreen()),
               );
             },
           ),
@@ -157,7 +273,8 @@ class TeacherDrawer extends StatelessWidget {
               Navigator.pop(context);
               Navigator.push(
                 context,
-                MaterialPageRoute(builder: (_) => const TeacherProfileScreen()),
+                MaterialPageRoute(
+                    builder: (_) => const TeacherProfileScreen()),
               );
             },
           ),
@@ -167,11 +284,9 @@ class TeacherDrawer extends StatelessWidget {
             subtitle: const Text('App settings'),
             onTap: () {
               Navigator.pop(context);
-              ScaffoldMessenger.of(context).showSnackBar(
-                const SnackBar(
-                  content: Text('Settings screen coming soon'),
-                  duration: Duration(seconds: 2),
-                ),
+              Navigator.push(
+                context,
+                MaterialPageRoute(builder: (_) => const SettingsScreen()),
               );
             },
           ),
@@ -190,20 +305,16 @@ class TeacherDrawer extends StatelessWidget {
                       mainAxisSize: MainAxisSize.min,
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        Text(
-                          'How to use:',
-                          style: TextStyle(fontWeight: FontWeight.bold),
-                        ),
+                        Text('How to use:',
+                            style: TextStyle(fontWeight: FontWeight.bold)),
                         SizedBox(height: 8),
                         Text('1. Create classes from "Manage Classes"'),
                         Text('2. Add students to your classes'),
                         Text('3. Take attendance using Bluetooth'),
                         Text('4. Export attendance to CSV'),
                         SizedBox(height: 16),
-                        Text(
-                          'Need help?',
-                          style: TextStyle(fontWeight: FontWeight.bold),
-                        ),
+                        Text('Need help?',
+                            style: TextStyle(fontWeight: FontWeight.bold)),
                         SizedBox(height: 8),
                         Text('Contact support at:'),
                         Text('support@presenceplus.com'),
@@ -233,19 +344,14 @@ class TeacherDrawer extends StatelessWidget {
                     mainAxisSize: MainAxisSize.min,
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      Text(
-                        'Presence+',
-                        style: TextStyle(
-                          fontSize: 20,
-                          fontWeight: FontWeight.bold,
-                        ),
-                      ),
+                      Text('Presence+',
+                          style: TextStyle(
+                              fontSize: 20, fontWeight: FontWeight.bold)),
                       SizedBox(height: 8),
                       Text('Version 1.0.0'),
                       SizedBox(height: 16),
                       Text(
-                        'Smart Bluetooth Attendance Tracker for Universities',
-                      ),
+                          'Smart Bluetooth Attendance Tracker for Universities'),
                       SizedBox(height: 16),
                       Text('© 2024 Presence+. All rights reserved.'),
                     ],
@@ -263,10 +369,7 @@ class TeacherDrawer extends StatelessWidget {
           const Divider(),
           ListTile(
             leading: const Icon(Icons.logout, color: Colors.red),
-            title: const Text(
-              'Logout',
-              style: TextStyle(color: Colors.red),
-            ),
+            title: const Text('Logout', style: TextStyle(color: Colors.red)),
             onTap: () {
               Navigator.pop(context);
               _logout(context);

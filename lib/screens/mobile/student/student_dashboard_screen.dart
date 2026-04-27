@@ -9,7 +9,7 @@ import 'browse_classes_screen.dart';
 import 'my_classes_screen.dart';
 import 'student_broadcast_screen.dart';
 import 'student_profile_screen.dart';
-
+import '../../settings_screen.dart';
 class StudentDashboardScreen extends StatefulWidget {
   const StudentDashboardScreen({super.key});
 
@@ -203,6 +203,19 @@ class _StudentDashboardScreenState extends State<StudentDashboardScreen> {
                 context,
                 MaterialPageRoute(builder: (_) => const StudentProfileScreen()),
               ).then((_) => _loadData());
+            },
+          ),
+          const Divider(),
+          ListTile(
+            leading: Icon(Icons.settings, color: Colors.grey[700]),
+            title: const Text('Settings'),
+            subtitle: const Text('App settings'),
+            onTap: () {
+              Navigator.pop(context);
+              Navigator.push(
+                context,
+                MaterialPageRoute(builder: (_) => const SettingsScreen()),
+              );
             },
           ),
           const Divider(),

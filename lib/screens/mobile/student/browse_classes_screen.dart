@@ -140,7 +140,118 @@ class _BrowseClassesScreenState extends State<BrowseClassesScreen> {
   }
 
   Future<void> _enrollInClass(ClassModel classModel) async {
+    // Show dialog to ask for enrollment code
+    String? code;
+    
+    final result = await showDialog<bool>(
+      context: context,
+      barrierDismissible: false,
+      builder: (dialogContext) {
+        final codeController = TextEditingController();
+        
+        return AlertDialog(
+          title: const Text('Enter Enrollment Code'),
+          content: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                'Enrolling in: ${classModel.className}',
+                style: const TextStyle(fontWeight: FontWeight.bold),
+              ),
+              const SizedBox(height: 8),
+              Text(
+                '${classModel.courseCode} • ${classModel.section}',
+                style: TextStyle(color: Colors.grey[600], fontSize: 14),
+              ),
+              const SizedBox(height: 16),
+              TextField(
+                controller: codeController,
+                decoration: InputDecoration(
+                  labelText: 'Enrollment Code',
+                  hintText: 'Enter 6-digit code',
+                  border: OutlineInputBorder(
+                    borderRadius: BorderRadius.circular(8),
+                  ),
+                  prefixIcon: const Icon(Icons.vpn_key),
+                ),
+                textCapitalization: TextCapitalization.characters,
+                maxLength: 6,
+                autofocus: true,
+              ),
+              const SizedBox(height: 8),
+              Text(
+                'Ask your teacher for the enrollment code',
+                style: TextStyle(
+                  fontSize: 12,
+                  color: Colors.grey[600],
+                  fontStyle: FontStyle.italic,
+                ),
+              ),
+            ],
+          ),
+          actions: [
+            TextButton(
+              onPressed: () {
+                Navigator.of(dialogContext).pop(false);
+              },
+              child: const Text('Cancel'),
+            ),
+            ElevatedButton(
+              onPressed: () {
+                code = codeController.text.trim().toUpperCase();
+                Navigator.of(dialogContext).pop(true);
+              },
+              style: ElevatedButton.styleFrom(
+                backgroundColor: Colors.indigo[600],
+                foregroundColor: Colors.white,
+              ),
+              child: const Text('Enroll'),
+            ),
+          ],
+        );
+      },
+    );
+
+    // User cancelled
+    if (result != true || code == null) {
+      return;
+    }
+
+    if (code!.isEmpty) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text('Please enter enrollment code'),
+            backgroundColor: Colors.orange,
+          ),
+        );
+      }
+      return;
+    }
+
+    // Verify the code matches the class
+    if (code != classModel.enrollmentCode) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text('Invalid enrollment code for this class'),
+            backgroundColor: Colors.red,
+          ),
+        );
+      }
+      return;
+    }
+
+    // Perform enrollment
+    _performEnrollment(classModel);
+  }
+
+  Future<void> _performEnrollment(ClassModel classModel) async {
+    if (!mounted) return;
+    
     setState(() => _isEnrolling = true);
+    
     try {
       final user = FirebaseAuth.instance.currentUser;
       if (user == null) throw Exception('User not logged in');
@@ -158,26 +269,31 @@ class _BrowseClassesScreenState extends State<BrowseClassesScreen> {
         rollNumber: student.rollNumber,
       );
 
-      if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text('Enrolled in ${classModel.className}!'),
-            backgroundColor: Colors.green,
-          ),
-        );
-        _loadClasses();
-      }
-    } catch (e) {
-      if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text(e.toString().replaceAll('Exception: ', '')),
-            backgroundColor: Colors.red,
-          ),
-        );
-      }
-    } finally {
+      if (!mounted) return;
+      
       setState(() => _isEnrolling = false);
+        
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text('Successfully enrolled in ${classModel.className}!'),
+          backgroundColor: Colors.green,
+        ),
+      );
+      
+      // Reload classes
+      _loadClasses();
+      
+    } catch (e) {
+      if (!mounted) return;
+      
+      setState(() => _isEnrolling = false);
+      
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(e.toString().replaceAll('Exception: ', '')),
+          backgroundColor: Colors.red,
+        ),
+      );
     }
   }
 

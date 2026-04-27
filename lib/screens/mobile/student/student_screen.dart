@@ -6,7 +6,7 @@ import '../../../services/student_profile_service.dart';
 import '../../../services/student_broadcast_service.dart';
 import '../../../models/student_profile.dart';
 import '../role_selection_screen.dart';
-
+import '../../settings_screen.dart';
 class StudentScreen extends StatefulWidget {
   const StudentScreen({super.key});
 
@@ -435,6 +435,17 @@ class _StudentScreenState extends State<StudentScreen> {
                 title: const Text('Home'),
                 onTap: () {
                   Navigator.pop(context);
+                },
+              ),
+              ListTile(
+                leading: const Icon(Icons.settings),
+                title: const Text('Settings'),
+                onTap: () {
+                  Navigator.pop(context);
+                  Navigator.push(
+                    context,
+                    MaterialPageRoute(builder: (_) => const SettingsScreen()),
+                  );
                 },
               ),
               const Divider(),
