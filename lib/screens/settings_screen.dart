@@ -42,8 +42,8 @@ class SettingsScreen extends StatelessWidget {
             ),
             child: ListTile(
               leading: Icon(
-                themeProvider.themeMode == ThemeMode.dark 
-                    ? Icons.dark_mode 
+                themeProvider.themeMode == ThemeMode.dark
+                    ? Icons.dark_mode
                     : Icons.light_mode,
                 color: Colors.indigo[600],
               ),
@@ -51,16 +51,16 @@ class SettingsScreen extends StatelessWidget {
               subtitle: const Text('Toggle between light and dark theme'),
               trailing: Switch(
                 value: themeProvider.themeMode == ThemeMode.dark,
-                activeColor: Colors.indigo[600],
+                activeThumbColor: Colors.indigo[600],
                 onChanged: (value) {
                   themeProvider.toggleTheme(value);
                 },
               ),
             ),
           ),
-          
+
           const SizedBox(height: 24),
-          
+
           // Future settings could go here
           const Text(
             'General',
@@ -92,7 +92,9 @@ class SettingsScreen extends StatelessWidget {
                   trailing: const Icon(Icons.arrow_forward_ios, size: 16),
                   onTap: () {
                     ScaffoldMessenger.of(context).showSnackBar(
-                      const SnackBar(content: Text('Notifications settings coming soon')),
+                      const SnackBar(
+                        content: Text('Notifications settings coming soon'),
+                      ),
                     );
                   },
                 ),
@@ -104,7 +106,9 @@ class SettingsScreen extends StatelessWidget {
                   trailing: const Icon(Icons.arrow_forward_ios, size: 16),
                   onTap: () {
                     ScaffoldMessenger.of(context).showSnackBar(
-                      const SnackBar(content: Text('Privacy settings coming soon')),
+                      const SnackBar(
+                        content: Text('Privacy settings coming soon'),
+                      ),
                     );
                   },
                 ),

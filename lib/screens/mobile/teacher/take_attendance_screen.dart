@@ -19,14 +19,14 @@ class TakeAttendanceScreen extends StatefulWidget {
 
 class _TakeAttendanceScreenState extends State<TakeAttendanceScreen> {
   final TeacherScanService _scanService = TeacherScanService();
-  
+
   List<StudentProfile> _students = [];
   List<AttendanceRecordV2> _attendanceRecords = [];
   bool _isLoading = true;
   bool _isScanning = false;
   String? _sessionId;
   StreamSubscription? _scanSubscription;
-  Set<String> _detectedStudents = {};
+  final Set<String> _detectedStudents = {};
   Map<String, DetectedStudent> _allDetectedDevices = {};
 
   @override
@@ -48,14 +48,16 @@ class _TakeAttendanceScreenState extends State<TakeAttendanceScreen> {
       print('=== LOADING STUDENTS FOR ATTENDANCE ===');
       print('Class ID: ${widget.classModel.id}');
       print('Class Name: ${widget.classModel.className}');
-      
-      final students = await ClassService().getEnrolledStudents(widget.classModel.id);
+
+      final students = await ClassService().getEnrolledStudents(
+        widget.classModel.id,
+      );
       print('Found ${students.length} enrolled students');
-      
+
       for (var student in students) {
         print('Student: ${student.name} (${student.rollNumber})');
       }
-      
+
       if (students.isEmpty) {
         print('❌ No students enrolled in this class');
         if (mounted) {
@@ -89,7 +91,7 @@ class _TakeAttendanceScreenState extends State<TakeAttendanceScreen> {
         _attendanceRecords = records;
         _isLoading = false;
       });
-      
+
       print('✅ Take Attendance screen ready');
       print('Students: ${_students.length}');
       print('Records: ${_attendanceRecords.length}');
@@ -98,14 +100,12 @@ class _TakeAttendanceScreenState extends State<TakeAttendanceScreen> {
       print('Stack trace: $stackTrace');
       setState(() => _isLoading = false);
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('Error: $e')),
-        );
+        ScaffoldMessenger.of(
+          context,
+        ).showSnackBar(SnackBar(content: Text('Error: $e')));
       }
     }
   }
-
-
 
   Future<void> _startScanning() async {
     // Check Bluetooth
@@ -126,7 +126,9 @@ class _TakeAttendanceScreenState extends State<TakeAttendanceScreen> {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
           const SnackBar(
-            content: Text('Please enable Location services for Bluetooth scanning'),
+            content: Text(
+              'Please enable Location services for Bluetooth scanning',
+            ),
             backgroundColor: Colors.orange,
             duration: Duration(seconds: 4),
           ),
@@ -156,7 +158,7 @@ class _TakeAttendanceScreenState extends State<TakeAttendanceScreen> {
 
     // Start scanning (with UUID filter)
     final success = await _scanService.startScanning(useUuidFilter: true);
-    
+
     if (!success) {
       setState(() => _isScanning = false);
       if (mounted) {
@@ -175,25 +177,31 @@ class _TakeAttendanceScreenState extends State<TakeAttendanceScreen> {
       setState(() {
         _allDetectedDevices = Map.from(detectedStudents);
       });
-      
+
       for (var detected in detectedStudents.values) {
         // Match detected device with enrolled students by Bluetooth device name OR roll number
         for (var record in _attendanceRecords) {
-          final student = _students.firstWhere((s) => s.userId == record.studentId);
-          
+          final student = _students.firstWhere(
+            (s) => s.userId == record.studentId,
+          );
+
           // Match by Bluetooth device name OR truncated roll number (last 4 digits)
-          final matchByDeviceName = student.bluetoothDeviceId.isNotEmpty &&
-                                    student.bluetoothDeviceId == detected.rollNumber;
-          
-          final shortRollNumber = student.rollNumber.length > 4 
-              ? student.rollNumber.substring(student.rollNumber.length - 4)
-              : student.rollNumber;
+          final matchByDeviceName =
+              student.bluetoothDeviceId.isNotEmpty &&
+              student.bluetoothDeviceId == detected.rollNumber;
+
+          final shortRollNumber =
+              student.rollNumber.length > 4
+                  ? student.rollNumber.substring(student.rollNumber.length - 4)
+                  : student.rollNumber;
           final matchByRollNumber = detected.rollNumber == shortRollNumber;
-          
+
           final isMatch = matchByDeviceName || matchByRollNumber;
-          
+
           if (isMatch && record.status == 'absent') {
-            print('✅ Matched: ${student.name} with detected ${detected.rollNumber}');
+            print(
+              '✅ Matched: ${student.name} with detected ${detected.rollNumber}',
+            );
             _markStudentPresent(record.studentId, 'auto');
             _detectedStudents.add(detected.rollNumber);
           }
@@ -215,7 +223,7 @@ class _TakeAttendanceScreenState extends State<TakeAttendanceScreen> {
   Future<void> _stopScanning() async {
     await _scanService.stopScanning();
     await _scanSubscription?.cancel();
-    
+
     setState(() => _isScanning = false);
 
     if (mounted) {
@@ -248,9 +256,9 @@ class _TakeAttendanceScreenState extends State<TakeAttendanceScreen> {
       // No popup for auto-detection - just update the UI silently
     } catch (e) {
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('Error: $e')),
-        );
+        ScaffoldMessenger.of(
+          context,
+        ).showSnackBar(SnackBar(content: Text('Error: $e')));
       }
     }
   }
@@ -270,9 +278,9 @@ class _TakeAttendanceScreenState extends State<TakeAttendanceScreen> {
       });
     } catch (e) {
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('Error: $e')),
-        );
+        ScaffoldMessenger.of(
+          context,
+        ).showSnackBar(SnackBar(content: Text('Error: $e')));
       }
     }
   }
@@ -284,27 +292,30 @@ class _TakeAttendanceScreenState extends State<TakeAttendanceScreen> {
 
     final confirm = await showDialog<bool>(
       context: context,
-      builder: (context) => AlertDialog(
-        title: const Text('Finish Attendance'),
-        content: const Text('Are you sure you want to finish taking attendance?'),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(context, false),
-            child: const Text('Cancel'),
+      builder:
+          (context) => AlertDialog(
+            title: const Text('Finish Attendance'),
+            content: const Text(
+              'Are you sure you want to finish taking attendance?',
+            ),
+            actions: [
+              TextButton(
+                onPressed: () => Navigator.pop(context, false),
+                child: const Text('Cancel'),
+              ),
+              ElevatedButton(
+                onPressed: () => Navigator.pop(context, true),
+                style: ElevatedButton.styleFrom(backgroundColor: Colors.green),
+                child: const Text('Finish'),
+              ),
+            ],
           ),
-          ElevatedButton(
-            onPressed: () => Navigator.pop(context, true),
-            style: ElevatedButton.styleFrom(backgroundColor: Colors.green),
-            child: const Text('Finish'),
-          ),
-        ],
-      ),
     );
 
     if (confirm == true) {
       try {
         await AttendanceService().endSession(_sessionId!);
-        
+
         if (mounted) {
           Navigator.pushReplacement(
             context,
@@ -315,9 +326,9 @@ class _TakeAttendanceScreenState extends State<TakeAttendanceScreen> {
         }
       } catch (e) {
         if (mounted) {
-          ScaffoldMessenger.of(context).showSnackBar(
-            SnackBar(content: Text('Error: $e')),
-          );
+          ScaffoldMessenger.of(
+            context,
+          ).showSnackBar(SnackBar(content: Text('Error: $e')));
         }
       }
     }
@@ -326,137 +337,161 @@ class _TakeAttendanceScreenState extends State<TakeAttendanceScreen> {
   void _showManualMatchDialog(DetectedStudent device) {
     showDialog(
       context: context,
-      builder: (context) => AlertDialog(
-        title: const Text('Match Device with Student'),
-        content: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text('Device: ${device.rollNumber.isEmpty ? "Unknown" : device.rollNumber}'),
-            Text('ID: ${device.deviceId}'),
-            Text('Signal: ${device.rssi} dBm'),
-            const SizedBox(height: 16),
-            const Text('Select student to mark present:'),
-            const SizedBox(height: 8),
-            SizedBox(
-              height: 200,
-              width: double.maxFinite,
-              child: ListView.builder(
-                shrinkWrap: true,
-                itemCount: _attendanceRecords.length,
-                itemBuilder: (context, index) {
-                  final record = _attendanceRecords[index];
-                  final student = _students.firstWhere((s) => s.userId == record.studentId);
-                  
-                  if (record.status == 'present') return const SizedBox.shrink();
-                  
-                  return ListTile(
-                    title: Text(student.name),
-                    subtitle: Text('Roll No: ${student.rollNumber}'),
-                    onTap: () {
-                      Navigator.pop(context);
-                      _markStudentPresent(student.userId, 'manual');
-                      ScaffoldMessenger.of(context).showSnackBar(
-                        SnackBar(
-                          content: Text('${student.name} marked present'),
-                          backgroundColor: Colors.green,
-                        ),
+      builder:
+          (context) => AlertDialog(
+            title: const Text('Match Device with Student'),
+            content: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  'Device: ${device.rollNumber.isEmpty ? "Unknown" : device.rollNumber}',
+                ),
+                Text('ID: ${device.deviceId}'),
+                Text('Signal: ${device.rssi} dBm'),
+                const SizedBox(height: 16),
+                const Text('Select student to mark present:'),
+                const SizedBox(height: 8),
+                SizedBox(
+                  height: 200,
+                  width: double.maxFinite,
+                  child: ListView.builder(
+                    shrinkWrap: true,
+                    itemCount: _attendanceRecords.length,
+                    itemBuilder: (context, index) {
+                      final record = _attendanceRecords[index];
+                      final student = _students.firstWhere(
+                        (s) => s.userId == record.studentId,
+                      );
+
+                      if (record.status == 'present')
+                        return const SizedBox.shrink();
+
+                      return ListTile(
+                        title: Text(student.name),
+                        subtitle: Text('Roll No: ${student.rollNumber}'),
+                        onTap: () {
+                          Navigator.pop(context);
+                          _markStudentPresent(student.userId, 'manual');
+                          ScaffoldMessenger.of(context).showSnackBar(
+                            SnackBar(
+                              content: Text('${student.name} marked present'),
+                              backgroundColor: Colors.green,
+                            ),
+                          );
+                        },
                       );
                     },
-                  );
-                },
-              ),
+                  ),
+                ),
+              ],
             ),
-          ],
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(context),
-            child: const Text('Cancel'),
+            actions: [
+              TextButton(
+                onPressed: () => Navigator.pop(context),
+                child: const Text('Cancel'),
+              ),
+            ],
           ),
-        ],
-      ),
     );
   }
 
   void _showHelpDialog() {
     showDialog(
       context: context,
-      builder: (context) => AlertDialog(
-        title: Row(
-          children: [
-            Icon(Icons.help_outline, color: Colors.indigo[600]),
-            const SizedBox(width: 8),
-            const Text('How to Take Attendance'),
-          ],
-        ),
-        content: SingleChildScrollView(
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Container(
-                padding: const EdgeInsets.all(12),
-                decoration: BoxDecoration(
-                  color: Colors.blue[50],
-                  borderRadius: BorderRadius.circular(8),
-                  border: Border.all(color: Colors.blue[200]!),
-                ),
-                child: const Text(
-                  'This system uses Bluetooth Low Energy (BLE) to detect students',
-                  style: TextStyle(fontWeight: FontWeight.w500),
-                ),
-              ),
-              const SizedBox(height: 16),
-              const Text(
-                'Steps:',
-                style: TextStyle(fontWeight: FontWeight.bold, fontSize: 16),
-              ),
-              const SizedBox(height: 12),
-              _buildHelpStep('1', 'Students must open their app and tap "Start Broadcasting"'),
-              _buildHelpStep('2', 'Tap "Start Scanning" button below'),
-              _buildHelpStep('3', 'Wait for students to be detected automatically'),
-              _buildHelpStep('4', 'Manually mark any remaining students if needed'),
-              _buildHelpStep('5', 'Tap "Finish Attendance" when done'),
-              const SizedBox(height: 16),
-              Container(
-                padding: const EdgeInsets.all(12),
-                decoration: BoxDecoration(
-                  color: Colors.green[50],
-                  borderRadius: BorderRadius.circular(8),
-                  border: Border.all(color: Colors.green[200]!),
-                ),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Row(
+      builder:
+          (context) => AlertDialog(
+            title: Row(
+              children: [
+                Icon(Icons.help_outline, color: Colors.indigo[600]),
+                const SizedBox(width: 8),
+                const Text('How to Take Attendance'),
+              ],
+            ),
+            content: SingleChildScrollView(
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Container(
+                    padding: const EdgeInsets.all(12),
+                    decoration: BoxDecoration(
+                      color: Colors.blue[50],
+                      borderRadius: BorderRadius.circular(8),
+                      border: Border.all(color: Colors.blue[200]!),
+                    ),
+                    child: const Text(
+                      'This system uses Bluetooth Low Energy (BLE) to detect students',
+                      style: TextStyle(fontWeight: FontWeight.w500),
+                    ),
+                  ),
+                  const SizedBox(height: 16),
+                  const Text(
+                    'Steps:',
+                    style: TextStyle(fontWeight: FontWeight.bold, fontSize: 16),
+                  ),
+                  const SizedBox(height: 12),
+                  _buildHelpStep(
+                    '1',
+                    'Students must open their app and tap "Start Broadcasting"',
+                  ),
+                  _buildHelpStep('2', 'Tap "Start Scanning" button below'),
+                  _buildHelpStep(
+                    '3',
+                    'Wait for students to be detected automatically',
+                  ),
+                  _buildHelpStep(
+                    '4',
+                    'Manually mark any remaining students if needed',
+                  ),
+                  _buildHelpStep('5', 'Tap "Finish Attendance" when done'),
+                  const SizedBox(height: 16),
+                  Container(
+                    padding: const EdgeInsets.all(12),
+                    decoration: BoxDecoration(
+                      color: Colors.green[50],
+                      borderRadius: BorderRadius.circular(8),
+                      border: Border.all(color: Colors.green[200]!),
+                    ),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        Icon(Icons.lightbulb, color: Colors.green[600], size: 20),
-                        const SizedBox(width: 8),
-                        const Text(
-                          'Tips',
-                          style: TextStyle(fontWeight: FontWeight.bold),
+                        Row(
+                          children: [
+                            Icon(
+                              Icons.lightbulb,
+                              color: Colors.green[600],
+                              size: 20,
+                            ),
+                            const SizedBox(width: 8),
+                            const Text(
+                              'Tips',
+                              style: TextStyle(fontWeight: FontWeight.bold),
+                            ),
+                          ],
                         ),
+                        const SizedBox(height: 8),
+                        const Text(
+                          '• Ensure Bluetooth and Location are enabled',
+                        ),
+                        const Text('• Students should be within 10 meters'),
+                        const Text(
+                          '• Scan restarts automatically every 45 seconds',
+                        ),
+                        const Text('• Keep app in foreground for best results'),
                       ],
                     ),
-                    const SizedBox(height: 8),
-                    const Text('• Ensure Bluetooth and Location are enabled'),
-                    const Text('• Students should be within 10 meters'),
-                    const Text('• Scan restarts automatically every 45 seconds'),
-                    const Text('• Keep app in foreground for best results'),
-                  ],
-                ),
+                  ),
+                ],
+              ),
+            ),
+            actions: [
+              TextButton(
+                onPressed: () => Navigator.pop(context),
+                child: const Text('Got it!'),
               ),
             ],
           ),
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(context),
-            child: const Text('Got it!'),
-          ),
-        ],
-      ),
     );
   }
 
@@ -486,10 +521,7 @@ class _TakeAttendanceScreenState extends State<TakeAttendanceScreen> {
           ),
           const SizedBox(width: 12),
           Expanded(
-            child: Text(
-              instruction,
-              style: const TextStyle(fontSize: 14),
-            ),
+            child: Text(instruction, style: const TextStyle(fontSize: 14)),
           ),
         ],
       ),
@@ -498,7 +530,8 @@ class _TakeAttendanceScreenState extends State<TakeAttendanceScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final presentCount = _attendanceRecords.where((r) => r.status == 'present').length;
+    final presentCount =
+        _attendanceRecords.where((r) => r.status == 'present').length;
     final totalCount = _attendanceRecords.length;
 
     return Scaffold(
@@ -523,185 +556,261 @@ class _TakeAttendanceScreenState extends State<TakeAttendanceScreen> {
           ),
         ],
       ),
-      body: _isLoading
-          ? const Center(child: CircularProgressIndicator())
-          : Column(
-              children: [
-                // Stats Card - Compact
-                Container(
-                  margin: const EdgeInsets.all(12),
-                  padding: const EdgeInsets.all(12),
-                  decoration: BoxDecoration(
-                    gradient: LinearGradient(
-                      colors: [Colors.indigo[600]!, Colors.indigo[400]!],
+      body:
+          _isLoading
+              ? const Center(child: CircularProgressIndicator())
+              : Column(
+                children: [
+                  // Stats Card - Compact
+                  Container(
+                    margin: const EdgeInsets.all(12),
+                    padding: const EdgeInsets.all(12),
+                    decoration: BoxDecoration(
+                      gradient: LinearGradient(
+                        colors: [Colors.indigo[600]!, Colors.indigo[400]!],
+                      ),
+                      borderRadius: BorderRadius.circular(12),
                     ),
-                    borderRadius: BorderRadius.circular(12),
+                    child: Row(
+                      mainAxisAlignment: MainAxisAlignment.spaceAround,
+                      children: [
+                        _buildStatItem(
+                          'Total',
+                          totalCount.toString(),
+                          Icons.people,
+                        ),
+                        _buildStatItem(
+                          'Present',
+                          presentCount.toString(),
+                          Icons.check_circle,
+                        ),
+                        _buildStatItem(
+                          'Absent',
+                          (totalCount - presentCount).toString(),
+                          Icons.cancel,
+                        ),
+                      ],
+                    ),
                   ),
-                  child: Row(
-                    mainAxisAlignment: MainAxisAlignment.spaceAround,
-                    children: [
-                      _buildStatItem('Total', totalCount.toString(), Icons.people),
-                      _buildStatItem('Present', presentCount.toString(), Icons.check_circle),
-                      _buildStatItem('Absent', (totalCount - presentCount).toString(), Icons.cancel),
-                    ],
-                  ),
-                ),
 
-                // Scan Button - Compact
-                Padding(
-                  padding: const EdgeInsets.symmetric(horizontal: 12),
-                  child: SizedBox(
-                    width: double.infinity,
-                    child: ElevatedButton.icon(
-                      onPressed: _isScanning ? _stopScanning : _startScanning,
-                      icon: Icon(_isScanning ? Icons.stop : Icons.bluetooth_searching),
-                      label: Text(_isScanning ? 'Stop Scanning' : 'Start Scanning'),
-                      style: ElevatedButton.styleFrom(
-                        backgroundColor: _isScanning ? Colors.red : Colors.blue[600],
-                        foregroundColor: Colors.white,
-                        padding: const EdgeInsets.symmetric(vertical: 12),
+                  // Scan Button - Compact
+                  Padding(
+                    padding: const EdgeInsets.symmetric(horizontal: 12),
+                    child: SizedBox(
+                      width: double.infinity,
+                      child: ElevatedButton.icon(
+                        onPressed: _isScanning ? _stopScanning : _startScanning,
+                        icon: Icon(
+                          _isScanning ? Icons.stop : Icons.bluetooth_searching,
+                        ),
+                        label: Text(
+                          _isScanning ? 'Stop Scanning' : 'Start Scanning',
+                        ),
+                        style: ElevatedButton.styleFrom(
+                          backgroundColor:
+                              _isScanning ? Colors.red : Colors.blue[600],
+                          foregroundColor: Colors.white,
+                          padding: const EdgeInsets.symmetric(vertical: 12),
+                        ),
                       ),
                     ),
                   ),
-                ),
 
-                const SizedBox(height: 8),
+                  const SizedBox(height: 8),
 
-                // Detected Devices Section - Collapsible (Only show matched students)
-                if (_isScanning && _allDetectedDevices.isNotEmpty)
-                  Builder(
-                    builder: (context) {
-                      // Filter to show devices that match enrolled students
-                      final matchedDevices = _allDetectedDevices.values.where((device) {
-                        // Check if device matches any enrolled student
-                        return _students.any((student) {
-                          // Match by device name
-                          final matchByDeviceName = student.bluetoothDeviceId.isNotEmpty &&
-                                                    student.bluetoothDeviceId == device.rollNumber;
-                          
-                          // Match by truncated roll number
-                          final shortRollNumber = student.rollNumber.length > 4 
-                              ? student.rollNumber.substring(student.rollNumber.length - 4)
-                              : student.rollNumber;
-                          final matchByRollNumber = device.rollNumber == shortRollNumber;
-                          
-                          return matchByDeviceName || matchByRollNumber;
-                        });
-                      }).toList();
+                  // Detected Devices Section - Collapsible (Only show matched students)
+                  if (_isScanning && _allDetectedDevices.isNotEmpty)
+                    Builder(
+                      builder: (context) {
+                        // Filter to show devices that match enrolled students
+                        final matchedDevices =
+                            _allDetectedDevices.values.where((device) {
+                              // Check if device matches any enrolled student
+                              return _students.any((student) {
+                                // Match by device name
+                                final matchByDeviceName =
+                                    student.bluetoothDeviceId.isNotEmpty &&
+                                    student.bluetoothDeviceId ==
+                                        device.rollNumber;
 
-                      // Only show section if there are matched devices
-                      if (matchedDevices.isEmpty) {
-                        return const SizedBox.shrink();
-                      }
+                                // Match by truncated roll number
+                                final shortRollNumber =
+                                    student.rollNumber.length > 4
+                                        ? student.rollNumber.substring(
+                                          student.rollNumber.length - 4,
+                                        )
+                                        : student.rollNumber;
+                                final matchByRollNumber =
+                                    device.rollNumber == shortRollNumber;
 
-                      return Padding(
-                        padding: const EdgeInsets.symmetric(horizontal: 12),
-                        child: Card(
-                          margin: EdgeInsets.zero,
-                          color: Colors.green[50],
-                          child: ExpansionTile(
-                            title: Text(
-                              'Detected Students (${matchedDevices.length})',
-                              style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 14, color: Colors.green),
-                            ),
-                            subtitle: const Text('Broadcasting students nearby', style: TextStyle(fontSize: 12)),
-                            children: matchedDevices.map((device) {
-                              // Find the matching enrolled student
-                              final matchedStudent = _students.firstWhere(
-                                (student) {
-                                  final matchByDeviceName = student.bluetoothDeviceId == device.rollNumber;
-                                  final shortRollNumber = student.rollNumber.length > 4 
-                                      ? student.rollNumber.substring(student.rollNumber.length - 4)
-                                      : student.rollNumber;
-                                  final matchByRollNumber = device.rollNumber == shortRollNumber;
-                                  return matchByDeviceName || matchByRollNumber;
-                                },
-                                orElse: () => _students.first,
-                              );
+                                return matchByDeviceName || matchByRollNumber;
+                              });
+                            }).toList();
 
-                              return ListTile(
-                                dense: true,
-                                contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
-                                leading: const Icon(Icons.bluetooth_connected, size: 18, color: Colors.green),
-                                title: Text(
-                                  matchedStudent.name,
-                                  style: const TextStyle(fontSize: 13, fontWeight: FontWeight.bold),
+                        // Only show section if there are matched devices
+                        if (matchedDevices.isEmpty) {
+                          return const SizedBox.shrink();
+                        }
+
+                        return Padding(
+                          padding: const EdgeInsets.symmetric(horizontal: 12),
+                          child: Card(
+                            margin: EdgeInsets.zero,
+                            color: Colors.green[50],
+                            child: ExpansionTile(
+                              title: Text(
+                                'Detected Students (${matchedDevices.length})',
+                                style: const TextStyle(
+                                  fontWeight: FontWeight.bold,
+                                  fontSize: 14,
+                                  color: Colors.green,
                                 ),
-                                subtitle: Column(
-                                  crossAxisAlignment: CrossAxisAlignment.start,
-                                  children: [
-                                    Text(
-                                      'Roll: ${matchedStudent.rollNumber}',
-                                      style: const TextStyle(fontSize: 11),
-                                    ),
-                                    if (matchedStudent.bluetoothDeviceId.isNotEmpty)
-                                      Text(
-                                        'Device: ${matchedStudent.bluetoothDeviceId}',
-                                        style: TextStyle(fontSize: 10, color: Colors.grey[600]),
+                              ),
+                              subtitle: const Text(
+                                'Broadcasting students nearby',
+                                style: TextStyle(fontSize: 12),
+                              ),
+                              children:
+                                  matchedDevices.map((device) {
+                                    // Find the matching enrolled student
+                                    final matchedStudent = _students.firstWhere(
+                                      (student) {
+                                        final matchByDeviceName =
+                                            student.bluetoothDeviceId ==
+                                            device.rollNumber;
+                                        final shortRollNumber =
+                                            student.rollNumber.length > 4
+                                                ? student.rollNumber.substring(
+                                                  student.rollNumber.length - 4,
+                                                )
+                                                : student.rollNumber;
+                                        final matchByRollNumber =
+                                            device.rollNumber ==
+                                            shortRollNumber;
+                                        return matchByDeviceName ||
+                                            matchByRollNumber;
+                                      },
+                                      orElse: () => _students.first,
+                                    );
+
+                                    return ListTile(
+                                      dense: true,
+                                      contentPadding:
+                                          const EdgeInsets.symmetric(
+                                            horizontal: 16,
+                                            vertical: 4,
+                                          ),
+                                      leading: const Icon(
+                                        Icons.bluetooth_connected,
+                                        size: 18,
+                                        color: Colors.green,
                                       ),
-                                    Text(
-                                      'Signal: ${device.rssi} dBm',
-                                      style: TextStyle(fontSize: 10, color: Colors.grey[600]),
-                                    ),
-                                  ],
-                                ),
-                                trailing: Icon(
-                                  _detectedStudents.contains(device.rollNumber) 
-                                      ? Icons.check_circle 
-                                      : Icons.radio_button_unchecked,
-                                  size: 18,
-                                  color: _detectedStudents.contains(device.rollNumber) 
-                                      ? Colors.green 
-                                      : Colors.grey,
-                                ),
-                              );
-                            }).toList(),
+                                      title: Text(
+                                        matchedStudent.name,
+                                        style: const TextStyle(
+                                          fontSize: 13,
+                                          fontWeight: FontWeight.bold,
+                                        ),
+                                      ),
+                                      subtitle: Column(
+                                        crossAxisAlignment:
+                                            CrossAxisAlignment.start,
+                                        children: [
+                                          Text(
+                                            'Roll: ${matchedStudent.rollNumber}',
+                                            style: const TextStyle(
+                                              fontSize: 11,
+                                            ),
+                                          ),
+                                          if (matchedStudent
+                                              .bluetoothDeviceId
+                                              .isNotEmpty)
+                                            Text(
+                                              'Device: ${matchedStudent.bluetoothDeviceId}',
+                                              style: TextStyle(
+                                                fontSize: 10,
+                                                color: Colors.grey[600],
+                                              ),
+                                            ),
+                                          Text(
+                                            'Signal: ${device.rssi} dBm',
+                                            style: TextStyle(
+                                              fontSize: 10,
+                                              color: Colors.grey[600],
+                                            ),
+                                          ),
+                                        ],
+                                      ),
+                                      trailing: Icon(
+                                        _detectedStudents.contains(
+                                              device.rollNumber,
+                                            )
+                                            ? Icons.check_circle
+                                            : Icons.radio_button_unchecked,
+                                        size: 18,
+                                        color:
+                                            _detectedStudents.contains(
+                                                  device.rollNumber,
+                                                )
+                                                ? Colors.green
+                                                : Colors.grey,
+                                      ),
+                                    );
+                                  }).toList(),
+                            ),
+                          ),
+                        );
+                      },
+                    ),
+
+                  const SizedBox(height: 8),
+
+                  // Student List Header
+                  Padding(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 12,
+                      vertical: 4,
+                    ),
+                    child: Row(
+                      children: [
+                        const Text(
+                          'Students',
+                          style: TextStyle(
+                            fontSize: 14,
+                            fontWeight: FontWeight.bold,
                           ),
                         ),
-                      );
-                    },
-                  ),
-
-                const SizedBox(height: 8),
-
-                // Student List Header
-                Padding(
-                  padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
-                  child: Row(
-                    children: [
-                      const Text(
-                        'Students',
-                        style: TextStyle(
-                          fontSize: 14,
-                          fontWeight: FontWeight.bold,
+                        const Spacer(),
+                        Text(
+                          '$presentCount/$totalCount Present',
+                          style: TextStyle(
+                            fontSize: 12,
+                            color: Colors.grey[600],
+                          ),
                         ),
-                      ),
-                      const Spacer(),
-                      Text(
-                        '$presentCount/$totalCount Present',
-                        style: TextStyle(
-                          fontSize: 12,
-                          color: Colors.grey[600],
-                        ),
-                      ),
-                    ],
+                      ],
+                    ),
                   ),
-                ),
 
-                // Student List - Scrollable with more space
-                Expanded(
-                  child: ListView.builder(
-                    padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
-                    itemCount: _attendanceRecords.length,
-                    itemBuilder: (context, index) {
-                      final record = _attendanceRecords[index];
-                      final student = _students.firstWhere((s) => s.userId == record.studentId);
-                      return _buildStudentCard(student, record);
-                    },
+                  // Student List - Scrollable with more space
+                  Expanded(
+                    child: ListView.builder(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 12,
+                        vertical: 4,
+                      ),
+                      itemCount: _attendanceRecords.length,
+                      itemBuilder: (context, index) {
+                        final record = _attendanceRecords[index];
+                        final student = _students.firstWhere(
+                          (s) => s.userId == record.studentId,
+                        );
+                        return _buildStudentCard(student, record);
+                      },
+                    ),
                   ),
-                ),
-              ],
-            ),
+                ],
+              ),
       bottomNavigationBar: SafeArea(
         child: Padding(
           padding: const EdgeInsets.all(12),
