@@ -27,12 +27,12 @@ class StudentBroadcastService {
   }
 
   /// Start broadcasting student presence
-  /// 
+  ///
   /// Parameters:
   /// - rollNumber: Student's roll number
   /// - name: Student's name
   /// - deviceName: Student's Bluetooth device name (from profile)
-  /// 
+  ///
   /// Strategy:
   /// 1. Try with UUID + device name
   /// 2. If fails, try with UUID + truncated roll number (last 4 digits)
@@ -67,10 +67,11 @@ class StudentBroadcastService {
       }
 
       // Strategy 2: Try with UUID + truncated roll number (last 4 digits)
-      final shortRollNumber = rollNumber.length > 4 
-          ? rollNumber.substring(rollNumber.length - 4)
-          : rollNumber;
-      
+      final shortRollNumber =
+          rollNumber.length > 4
+              ? rollNumber.substring(rollNumber.length - 4)
+              : rollNumber;
+
       print('Attempt 2: UUID + Truncated Roll Number');
       if (await _tryAdvertise(
         uuid: BluetoothConstants.attendanceServiceUuid,
@@ -83,10 +84,7 @@ class StudentBroadcastService {
       // Strategy 3: Try without UUID + device name (if provided)
       if (deviceName?.isNotEmpty == true) {
         print('Attempt 3: No UUID + Device Name');
-        if (await _tryAdvertise(
-          uuid: null,
-          localName: deviceName!,
-        )) {
+        if (await _tryAdvertise(uuid: null, localName: deviceName!)) {
           print('✅ Broadcasting without UUID, Device Name: $deviceName');
           return true;
         }
@@ -94,10 +92,7 @@ class StudentBroadcastService {
 
       // Strategy 4: Last resort - no UUID + truncated roll number
       print('Attempt 4: No UUID + Truncated Roll Number');
-      if (await _tryAdvertise(
-        uuid: null,
-        localName: shortRollNumber,
-      )) {
+      if (await _tryAdvertise(uuid: null, localName: shortRollNumber)) {
         print('✅ Broadcasting without UUID, Roll Number: $shortRollNumber');
         return true;
       }
@@ -112,10 +107,7 @@ class StudentBroadcastService {
   }
 
   /// Try to advertise with given parameters
-  Future<bool> _tryAdvertise({
-    String? uuid,
-    required String localName,
-  }) async {
+  Future<bool> _tryAdvertise({String? uuid, required String localName}) async {
     try {
       // IMPORTANT: Stop and wait longer to ensure cleanup
       try {
@@ -138,7 +130,9 @@ class StudentBroadcastService {
       // Try different power modes for compatibility
       final advertiseSettings = AdvertiseSettings(
         advertiseMode: AdvertiseMode.advertiseModeLowPower,
-        txPowerLevel: AdvertiseTxPower.advertiseTxPowerUltraLow, // Ultra low for maximum compatibility
+        txPowerLevel:
+            AdvertiseTxPower
+                .advertiseTxPowerUltraLow, // Ultra low for maximum compatibility
         connectable: false,
       );
 
@@ -188,7 +182,7 @@ class StudentBroadcastService {
   Future<bool> isSupported() async {
     try {
       // Try to check advertising state
-      final isAdvertising = await _peripheral.isAdvertising;
+      // final isAdvertising = await _peripheral.isAdvertising;
       return true;
     } catch (e) {
       print('BLE peripheral mode not supported: $e');

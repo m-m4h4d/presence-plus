@@ -334,67 +334,67 @@ class _TakeAttendanceScreenState extends State<TakeAttendanceScreen> {
     }
   }
 
-  void _showManualMatchDialog(DetectedStudent device) {
-    showDialog(
-      context: context,
-      builder:
-          (context) => AlertDialog(
-            title: const Text('Match Device with Student'),
-            content: Column(
-              mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  'Device: ${device.rollNumber.isEmpty ? "Unknown" : device.rollNumber}',
-                ),
-                Text('ID: ${device.deviceId}'),
-                Text('Signal: ${device.rssi} dBm'),
-                const SizedBox(height: 16),
-                const Text('Select student to mark present:'),
-                const SizedBox(height: 8),
-                SizedBox(
-                  height: 200,
-                  width: double.maxFinite,
-                  child: ListView.builder(
-                    shrinkWrap: true,
-                    itemCount: _attendanceRecords.length,
-                    itemBuilder: (context, index) {
-                      final record = _attendanceRecords[index];
-                      final student = _students.firstWhere(
-                        (s) => s.userId == record.studentId,
-                      );
+  // void _showManualMatchDialog(DetectedStudent device) {
+  //   showDialog(
+  //     context: context,
+  //     builder:
+  //         (context) => AlertDialog(
+  //           title: const Text('Match Device with Student'),
+  //           content: Column(
+  //             mainAxisSize: MainAxisSize.min,
+  //             crossAxisAlignment: CrossAxisAlignment.start,
+  //             children: [
+  //               Text(
+  //                 'Device: ${device.rollNumber.isEmpty ? "Unknown" : device.rollNumber}',
+  //               ),
+  //               Text('ID: ${device.deviceId}'),
+  //               Text('Signal: ${device.rssi} dBm'),
+  //               const SizedBox(height: 16),
+  //               const Text('Select student to mark present:'),
+  //               const SizedBox(height: 8),
+  //               SizedBox(
+  //                 height: 200,
+  //                 width: double.maxFinite,
+  //                 child: ListView.builder(
+  //                   shrinkWrap: true,
+  //                   itemCount: _attendanceRecords.length,
+  //                   itemBuilder: (context, index) {
+  //                     final record = _attendanceRecords[index];
+  //                     final student = _students.firstWhere(
+  //                       (s) => s.userId == record.studentId,
+  //                     );
 
-                      if (record.status == 'present')
-                        return const SizedBox.shrink();
+  //                     if (record.status == 'present')
+  //                       return const SizedBox.shrink();
 
-                      return ListTile(
-                        title: Text(student.name),
-                        subtitle: Text('Roll No: ${student.rollNumber}'),
-                        onTap: () {
-                          Navigator.pop(context);
-                          _markStudentPresent(student.userId, 'manual');
-                          ScaffoldMessenger.of(context).showSnackBar(
-                            SnackBar(
-                              content: Text('${student.name} marked present'),
-                              backgroundColor: Colors.green,
-                            ),
-                          );
-                        },
-                      );
-                    },
-                  ),
-                ),
-              ],
-            ),
-            actions: [
-              TextButton(
-                onPressed: () => Navigator.pop(context),
-                child: const Text('Cancel'),
-              ),
-            ],
-          ),
-    );
-  }
+  //                     return ListTile(
+  //                       title: Text(student.name),
+  //                       subtitle: Text('Roll No: ${student.rollNumber}'),
+  //                       onTap: () {
+  //                         Navigator.pop(context);
+  //                         _markStudentPresent(student.userId, 'manual');
+  //                         ScaffoldMessenger.of(context).showSnackBar(
+  //                           SnackBar(
+  //                             content: Text('${student.name} marked present'),
+  //                             backgroundColor: Colors.green,
+  //                           ),
+  //                         );
+  //                       },
+  //                     );
+  //                   },
+  //                 ),
+  //               ),
+  //             ],
+  //           ),
+  //           actions: [
+  //             TextButton(
+  //               onPressed: () => Navigator.pop(context),
+  //               child: const Text('Cancel'),
+  //             ),
+  //           ],
+  //         ),
+  //   );
+  // }
 
   void _showHelpDialog() {
     showDialog(
