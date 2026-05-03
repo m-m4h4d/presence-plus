@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:convert';
 import 'package:flutter_blue_plus/flutter_blue_plus.dart';
 import 'package:permission_handler/permission_handler.dart';
 import '../constants/bluetooth_constants.dart';
@@ -76,12 +77,9 @@ class TeacherScanService {
 
   /// Start scanning for student devices
   /// 
-  /// This will:
-  /// 1. Try scanning with UUID filter first
-  /// 2. If no devices found after 10 seconds, scan without UUID filter
-  /// 3. Match devices by name pattern or known device IDs
-  /// 4. Automatically restart scan every 45 seconds to clear cache
-  Future<bool> startScanning({bool useUuidFilter = true}) async {
+  /// This will scan for all devices, but only log ones that broadcast
+  /// a Service UUID matching one of the expected UUIDs.
+  Future<bool> startScanning(List<String> expectedUuids) async {
     try {
       if (_isScanning) {
         print('Already scanning');
@@ -101,13 +99,13 @@ class TeacherScanService {
 
       _detectedStudents.clear();
       _isScanning = true;
+      
+      final targetUuids = expectedUuids.map((u) => u.toUpperCase()).toSet();
 
-      print('🔍 Starting BLE scan...');
-      print('Strategy: Try with UUID filter first, then without if needed');
+      print('🔍 Starting BLE scan for ${targetUuids.length} expected students...');
 
-      // Start scan WITH UUID filter
+      // Start scan without UUID filter at the hardware level, we filter in Dart
       await FlutterBluePlus.startScan(
-        withServices: [Guid(BluetoothConstants.attendanceServiceUuid)],
         timeout: Duration(seconds: BluetoothConstants.scanTimeoutSeconds),
         androidUsesFineLocation: true,
       );
@@ -115,21 +113,52 @@ class TeacherScanService {
       // Listen to scan results
       _scanSubscription = FlutterBluePlus.scanResults.listen((results) {
         for (var result in results) {
-          _processScannedDevice(result);
+          final deviceId = result.device.remoteId.toString();
+          String? matchedStudentUuid;
+          
+          // 1. Check iOS strategy: Service UUIDs
+          for (var advertisedUuid in result.advertisementData.serviceUuids) {
+            final advertisedStr = advertisedUuid.toString().toUpperCase();
+            if (targetUuids.contains(advertisedStr)) {
+               matchedStudentUuid = advertisedStr;
+               break;
+            }
+          }
+          
+          // 2. Check Android strategy: Manufacturer Data (ID: 0xFFFF)
+          if (matchedStudentUuid == null && result.advertisementData.manufacturerData.containsKey(0xFFFF)) {
+            try {
+              final bytes = result.advertisementData.manufacturerData[0xFFFF]!;
+              final String broadcastedRollNumber = utf8.decode(bytes);
+              // Generate UUID to match teacher's expected list
+              final generatedUuid = BluetoothConstants.generateStudentUuid(broadcastedRollNumber).toUpperCase();
+              if (targetUuids.contains(generatedUuid)) {
+                matchedStudentUuid = generatedUuid;
+              }
+            } catch (e) {
+              // Failed to decode, ignore
+            }
+          }
+          
+          if (matchedStudentUuid != null) {
+             print('📱 Matched Student: $matchedStudentUuid (ID: $deviceId, RSSI: ${result.rssi})');
+             
+             final student = DetectedStudent(
+               rollNumber: matchedStudentUuid, 
+               name: "Student",
+               deviceId: deviceId,
+               rssi: result.rssi,
+               lastSeen: DateTime.now(),
+             );
+             
+             _detectedStudents[deviceId] = student;
+          }
         }
         _studentsController.add(Map.from(_detectedStudents));
       });
 
-      // After 10 seconds, if no devices found, try without UUID filter
-      Future.delayed(const Duration(seconds: 10), () async {
-        if (_isScanning && _detectedStudents.isEmpty) {
-          print('⚠️ No devices found with UUID filter, trying without filter...');
-          await _restartScanWithoutFilter();
-        }
-      });
-
       // Setup automatic restart every 45 seconds to clear Bluetooth cache
-      _setupAutoRestart(useUuidFilter);
+      _setupAutoRestart(expectedUuids);
 
       print('✅ BLE scan started successfully');
       return true;
@@ -140,104 +169,31 @@ class TeacherScanService {
     }
   }
 
-  /// Restart scan without UUID filter
-  Future<void> _restartScanWithoutFilter() async {
-    try {
-      await FlutterBluePlus.stopScan();
-      await Future.delayed(const Duration(milliseconds: 500));
-      
-      print('🔍 Scanning ALL devices (no UUID filter)');
-      await FlutterBluePlus.startScan(
-        timeout: Duration(seconds: BluetoothConstants.scanTimeoutSeconds),
-        androidUsesFineLocation: true,
-      );
-      
-      print('✅ Scan restarted without filter');
-    } catch (e) {
-      print('Error restarting scan: $e');
-    }
-  }
-
-  /// Process a scanned device
-  void _processScannedDevice(ScanResult result) {
-    final deviceId = result.device.remoteId.toString();
-    
-    // Get device name from advertisement data
-    String deviceName = result.advertisementData.advName;
-    
-    // If advName is empty, try localName
-    if (deviceName.isEmpty) {
-      deviceName = result.advertisementData.localName;
-    }
-    
-    // If still empty, try platform name
-    if (deviceName.isEmpty) {
-      deviceName = result.device.platformName;
-    }
-
-    // Skip devices with no name
-    if (deviceName.isEmpty) {
-      return;
-    }
-
-    // Check if device is advertising our service UUID
-    final hasOurService = result.advertisementData.serviceUuids
-        .any((uuid) => uuid.toString().toUpperCase().contains('FF01'));
-
-    // Log devices with our UUID OR devices that look like student devices
-    final looksLikeStudent = deviceName.length >= 4 && deviceName.length <= 20;
-    
-    if (hasOurService || looksLikeStudent) {
-      print('📱 Device detected: $deviceName (UUID: $hasOurService, ID: $deviceId, RSSI: ${result.rssi})');
-      
-      // Store the detected device with its name
-      final student = DetectedStudent(
-        rollNumber: deviceName, // Store the device name or roll number
-        name: deviceName,
-        deviceId: deviceId,
-        rssi: result.rssi,
-        lastSeen: DateTime.now(),
-      );
-
-      _detectedStudents[deviceId] = student;
-      print('✅ Device added: $deviceName');
-    }
-  }
-
   /// Setup automatic scan restart every 45 seconds
   /// This clears the Bluetooth cache and improves reliability on low-end devices
-  void _setupAutoRestart([bool useUuidFilter = true]) {
+  void _setupAutoRestart(List<String> expectedUuids) {
     _restartTimer?.cancel();
     _restartTimer = Timer.periodic(
       Duration(seconds: BluetoothConstants.scanRestartIntervalSeconds),
       (timer) async {
         if (_isScanning) {
           print('🔄 Restarting scan to clear Bluetooth cache...');
-          await _restartScan(useUuidFilter);
+          await _restartScan(expectedUuids);
         }
       },
     );
   }
 
   /// Restart the scan (internal method)
-  Future<void> _restartScan([bool useUuidFilter = true]) async {
+  Future<void> _restartScan(List<String> expectedUuids) async {
     try {
       await FlutterBluePlus.stopScan();
       await Future.delayed(const Duration(milliseconds: 500));
       
-      if (useUuidFilter) {
-        await FlutterBluePlus.startScan(
-          withServices: [Guid(BluetoothConstants.attendanceServiceUuid)],
-          timeout: Duration(seconds: BluetoothConstants.scanTimeoutSeconds),
-          androidUsesFineLocation: true,
-        );
-      } else {
-        await FlutterBluePlus.startScan(
-          withServices: [Guid(BluetoothConstants.attendanceServiceUuid)],
-          timeout: Duration(seconds: BluetoothConstants.scanTimeoutSeconds),
-          androidUsesFineLocation: true,
-        );
-      }
+      await FlutterBluePlus.startScan(
+        timeout: Duration(seconds: BluetoothConstants.scanTimeoutSeconds),
+        androidUsesFineLocation: true,
+      );
       
       print('✅ Scan restarted');
     } catch (e) {

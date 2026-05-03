@@ -1,7 +1,9 @@
+import 'dart:io';
+import 'dart:convert';
+import 'dart:typed_data';
 import 'package:flutter_ble_peripheral/flutter_ble_peripheral.dart';
 import 'package:permission_handler/permission_handler.dart';
 import '../constants/bluetooth_constants.dart';
-
 /// Service for students to broadcast their presence via BLE advertising
 /// Uses flutter_ble_peripheral package for peripheral/broadcaster role
 class StudentBroadcastService {
@@ -31,12 +33,7 @@ class StudentBroadcastService {
   /// Parameters:
   /// - rollNumber: Student's roll number
   /// - name: Student's name
-  /// - deviceName: Student's Bluetooth device name (from profile)
-  /// 
-  /// Strategy:
-  /// 1. Try with UUID + device name
-  /// 2. If fails, try with UUID + truncated roll number (last 4 digits)
-  /// 3. If fails, try without UUID + device name
+  /// - deviceName: Optional, no longer needed as we use UUID based on rollNumber
   Future<bool> startBroadcasting({
     required String rollNumber,
     required String name,
@@ -52,104 +49,58 @@ class StudentBroadcastService {
       print('Starting BLE advertising...');
       print('Student: $name');
       print('Roll Number: $rollNumber');
-      print('Device Name: ${deviceName ?? "Not provided"}');
 
-      // Strategy 1: Try with UUID + device name (if provided)
-      if (deviceName?.isNotEmpty == true) {
-        print('Attempt 1: UUID + Device Name');
-        if (await _tryAdvertise(
-          uuid: BluetoothConstants.attendanceServiceUuid,
-          localName: deviceName!,
-        )) {
-          print('✅ Broadcasting with UUID + Device Name: $deviceName');
-          return true;
-        }
-      }
+      final uuid = BluetoothConstants.generateStudentUuid(rollNumber);
 
-      // Strategy 2: Try with UUID + truncated roll number (last 4 digits)
-      final shortRollNumber = rollNumber.length > 4 
-          ? rollNumber.substring(rollNumber.length - 4)
-          : rollNumber;
-      
-      print('Attempt 2: UUID + Truncated Roll Number');
-      if (await _tryAdvertise(
-        uuid: BluetoothConstants.attendanceServiceUuid,
-        localName: shortRollNumber,
-      )) {
-        print('✅ Broadcasting with UUID + Roll Number: $shortRollNumber');
-        return true;
-      }
-
-      // Strategy 3: Try without UUID + device name (if provided)
-      if (deviceName?.isNotEmpty == true) {
-        print('Attempt 3: No UUID + Device Name');
-        if (await _tryAdvertise(
-          uuid: null,
-          localName: deviceName!,
-        )) {
-          print('✅ Broadcasting without UUID, Device Name: $deviceName');
-          return true;
-        }
-      }
-
-      // Strategy 4: Last resort - no UUID + truncated roll number
-      print('Attempt 4: No UUID + Truncated Roll Number');
-      if (await _tryAdvertise(
-        uuid: null,
-        localName: shortRollNumber,
-      )) {
-        print('✅ Broadcasting without UUID, Roll Number: $shortRollNumber');
-        return true;
-      }
-
-      print('❌ All advertising strategies failed');
-      return false;
-    } catch (e) {
-      print('❌ Error starting BLE advertising: $e');
-      _isAdvertising = false;
-      return false;
-    }
-  }
-
-  /// Try to advertise with given parameters
-  Future<bool> _tryAdvertise({
-    String? uuid,
-    required String localName,
-  }) async {
-    try {
       // IMPORTANT: Stop and wait longer to ensure cleanup
       try {
         await _peripheral.stop();
-        await Future.delayed(const Duration(milliseconds: 1000)); // Longer wait
+        await Future.delayed(const Duration(milliseconds: 500));
       } catch (e) {
         // Ignore stop errors
       }
 
-      print('  UUID: ${uuid ?? "None"}');
-      print('  Name: $localName (${localName.length} chars)');
+      print('  Advertising UUID: $uuid');
 
-      // Create advertise data
-      final advertiseData = AdvertiseData(
-        serviceUuid: uuid,
-        localName: localName,
-        includeDeviceName: false,
-      );
+      // Setup Dual-Platform Advertising Strategy
+      // iOS: Broadcasts Service UUID. (iOS cannot broadcast Manufacturer Data)
+      // Android: Broadcasts Manufacturer Data. (Android strict devices crash on random Service UUIDs)
+      AdvertiseData advertiseData;
+      
+      if (Platform.isAndroid) {
+        print('  Using Android Manufacturer Data strategy');
+        advertiseData = AdvertiseData(
+          manufacturerId: 0x00E0, // Google's registered ID, sometimes allowed by strict ROMs
+          manufacturerData: Uint8List.fromList(utf8.encode(rollNumber)),
+          includeDeviceName: false,
+        );
+      } else {
+        print('  Using iOS Service UUID strategy');
+        advertiseData = AdvertiseData(
+          serviceUuid: uuid,
+          includeDeviceName: false,
+        );
+      }
 
-      // Try different power modes for compatibility
-      final advertiseSettings = AdvertiseSettings(
-        advertiseMode: AdvertiseMode.advertiseModeLowPower,
-        txPowerLevel: AdvertiseTxPower.advertiseTxPowerUltraLow, // Ultra low for maximum compatibility
-        connectable: false,
-      );
+      // Try to advertise with highly compatible settings
+      try {
+        final advertiseSettings = AdvertiseSettings(
+          advertiseMode: AdvertiseMode.advertiseModeBalanced,
+          txPowerLevel: AdvertiseTxPower.advertiseTxPowerMedium,
+          connectable: true, // IMPORTANT: Many ROMs reject connectable: false!
+          timeout: 0,
+        );
+        await _peripheral.start(
+          advertiseData: advertiseData,
+          advertiseSettings: advertiseSettings,
+        );
+      } catch (e) {
+        print('First attempt failed with $e, trying absolute fallback...');
+        await _peripheral.start(advertiseData: advertiseData);
+      }
 
-      // Start advertising
-      await _peripheral.start(
-        advertiseData: advertiseData,
-        advertiseSettings: advertiseSettings,
-      );
-
-      // Wait longer to verify success
-      await Future.delayed(const Duration(milliseconds: 1000));
+      // Wait to verify success
+      await Future.delayed(const Duration(milliseconds: 500));
 
       // Check if actually advertising
       final isAdvertising = await _peripheral.isAdvertising;
@@ -162,7 +113,7 @@ class StudentBroadcastService {
       print('  ✅ Success!');
       return true;
     } catch (e) {
-      print('  ❌ Failed: $e');
+      print('❌ Error starting BLE advertising: $e');
       _isAdvertising = false;
       return false;
     }

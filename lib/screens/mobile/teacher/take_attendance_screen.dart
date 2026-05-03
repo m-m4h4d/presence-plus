@@ -6,6 +6,7 @@ import '../../../models/attendance_record_v2.dart';
 import '../../../services/class_service.dart';
 import '../../../services/attendance_service.dart';
 import '../../../services/teacher_scan_service.dart';
+import '../../../constants/bluetooth_constants.dart';
 import 'attendance_summary_screen.dart';
 
 class TakeAttendanceScreen extends StatefulWidget {
@@ -154,8 +155,15 @@ class _TakeAttendanceScreenState extends State<TakeAttendanceScreen> {
       _detectedStudents.clear();
     });
 
-    // Start scanning (with UUID filter)
-    final success = await _scanService.startScanning(useUuidFilter: true);
+    // Build expected UUID map
+    Map<String, StudentProfile> expectedUuidToStudent = {};
+    for (var student in _students) {
+      final uuid = BluetoothConstants.generateStudentUuid(student.rollNumber).toUpperCase();
+      expectedUuidToStudent[uuid] = student;
+    }
+
+    // Start scanning with specific UUIDs
+    final success = await _scanService.startScanning(expectedUuidToStudent.keys.toList());
     
     if (!success) {
       setState(() => _isScanning = false);
@@ -177,25 +185,20 @@ class _TakeAttendanceScreenState extends State<TakeAttendanceScreen> {
       });
       
       for (var detected in detectedStudents.values) {
-        // Match detected device with enrolled students by Bluetooth device name OR roll number
-        for (var record in _attendanceRecords) {
-          final student = _students.firstWhere((s) => s.userId == record.studentId);
-          
-          // Match by Bluetooth device name OR truncated roll number (last 4 digits)
-          final matchByDeviceName = student.bluetoothDeviceId.isNotEmpty &&
-                                    student.bluetoothDeviceId == detected.rollNumber;
-          
-          final shortRollNumber = student.rollNumber.length > 4 
-              ? student.rollNumber.substring(student.rollNumber.length - 4)
-              : student.rollNumber;
-          final matchByRollNumber = detected.rollNumber == shortRollNumber;
-          
-          final isMatch = matchByDeviceName || matchByRollNumber;
-          
-          if (isMatch && record.status == 'absent') {
-            print('✅ Matched: ${student.name} with detected ${detected.rollNumber}');
-            _markStudentPresent(record.studentId, 'auto');
-            _detectedStudents.add(detected.rollNumber);
+        // detected.rollNumber contains the advertised UUID (converted to upper case)
+        final matchedStudent = expectedUuidToStudent[detected.rollNumber];
+        
+        if (matchedStudent != null) {
+          // Find the record
+          try {
+            final record = _attendanceRecords.firstWhere((r) => r.studentId == matchedStudent.userId);
+            if (record.status == 'absent') {
+              print('✅ Auto-Marking Present: ${matchedStudent.name}');
+              _markStudentPresent(matchedStudent.userId, 'auto');
+              _detectedStudents.add(detected.rollNumber);
+            }
+          } catch (e) {
+            // Record not found
           }
         }
       }
@@ -572,20 +575,11 @@ class _TakeAttendanceScreenState extends State<TakeAttendanceScreen> {
                   Builder(
                     builder: (context) {
                       // Filter to show devices that match enrolled students
+                      // The device.rollNumber now contains the advertised UUID
                       final matchedDevices = _allDetectedDevices.values.where((device) {
-                        // Check if device matches any enrolled student
                         return _students.any((student) {
-                          // Match by device name
-                          final matchByDeviceName = student.bluetoothDeviceId.isNotEmpty &&
-                                                    student.bluetoothDeviceId == device.rollNumber;
-                          
-                          // Match by truncated roll number
-                          final shortRollNumber = student.rollNumber.length > 4 
-                              ? student.rollNumber.substring(student.rollNumber.length - 4)
-                              : student.rollNumber;
-                          final matchByRollNumber = device.rollNumber == shortRollNumber;
-                          
-                          return matchByDeviceName || matchByRollNumber;
+                          final uuid = BluetoothConstants.generateStudentUuid(student.rollNumber).toUpperCase();
+                          return uuid == device.rollNumber;
                         });
                       }).toList();
 
@@ -609,12 +603,8 @@ class _TakeAttendanceScreenState extends State<TakeAttendanceScreen> {
                               // Find the matching enrolled student
                               final matchedStudent = _students.firstWhere(
                                 (student) {
-                                  final matchByDeviceName = student.bluetoothDeviceId == device.rollNumber;
-                                  final shortRollNumber = student.rollNumber.length > 4 
-                                      ? student.rollNumber.substring(student.rollNumber.length - 4)
-                                      : student.rollNumber;
-                                  final matchByRollNumber = device.rollNumber == shortRollNumber;
-                                  return matchByDeviceName || matchByRollNumber;
+                                  final uuid = BluetoothConstants.generateStudentUuid(student.rollNumber).toUpperCase();
+                                  return uuid == device.rollNumber;
                                 },
                                 orElse: () => _students.first,
                               );
