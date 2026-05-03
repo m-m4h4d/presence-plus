@@ -4,6 +4,7 @@ import 'package:csv/csv.dart';
 import 'package:path_provider/path_provider.dart';
 import 'package:share_plus/share_plus.dart';
 import 'package:intl/intl.dart';
+import 'package:uuid/uuid.dart';
 import '../models/attendance_session.dart';
 import '../models/attendance_record_v2.dart';
 import '../models/student_profile.dart';
@@ -12,7 +13,7 @@ class AttendanceService {
   final FirebaseFirestore _firestore = FirebaseFirestore.instance;
 
   /// Create a new attendance session
-  Future<String> createSession({
+  Future<Map<String, dynamic>> createSession({
     required String classId,
     required String className,
     required String section,
@@ -21,22 +22,24 @@ class AttendanceService {
     required List<StudentProfile> students,
   }) async {
     final sessionDoc = _firestore.collection('attendance_sessions').doc();
+    final sessionUuid = const Uuid().v4();
     
-    final session = AttendanceSession(
-      id: sessionDoc.id,
-      classId: classId,
-      className: className,
-      section: section,
-      teacherId: teacherId,
-      teacherName: teacherName,
-      startTime: DateTime.now(),
-      status: 'active',
-      totalStudents: students.length,
-      presentCount: 0,
-      absentCount: students.length,
-    );
+    final sessionMap = {
+      'id': sessionDoc.id,
+      'classId': classId,
+      'className': className,
+      'section': section,
+      'teacherId': teacherId,
+      'teacherName': teacherName,
+      'startTime': DateTime.now().toIso8601String(),
+      'status': 'active',
+      'totalStudents': students.length,
+      'presentCount': 0,
+      'absentCount': students.length,
+      'sessionUuid': sessionUuid,
+    };
 
-    await sessionDoc.set(session.toMap());
+    await sessionDoc.set(sessionMap);
 
     // Create attendance records for all students (initially absent)
     final batch = _firestore.batch();
@@ -60,7 +63,7 @@ class AttendanceService {
     }
     
     await batch.commit();
-    return sessionDoc.id;
+    return sessionMap;
   }
 
   /// Get attendance records for a session
@@ -156,6 +159,73 @@ class AttendanceService {
     if (!doc.exists) return null;
     
     return AttendanceSession.fromMap(doc.data()!, doc.id);
+  }
+
+  /// Get active session for student
+  Future<Map<String, dynamic>?> getActiveSessionForStudent(String studentId) async {
+    try {
+      final sessionsSnapshot = await _firestore
+          .collection('attendance_sessions')
+          .where('status', isEqualTo: 'active')
+          .get();
+          
+      for (var doc in sessionsSnapshot.docs) {
+        final recordSnapshot = await doc.reference
+            .collection('records')
+            .where('studentId', isEqualTo: studentId)
+            .get();
+            
+        if (recordSnapshot.docs.isNotEmpty) {
+          final data = doc.data();
+          if (data.containsKey('sessionUuid')) {
+            return {
+              'sessionId': doc.id,
+              'sessionUuid': data['sessionUuid'],
+            };
+          }
+        }
+      }
+    } catch (e) {
+      print('Error getting active session: $e');
+    }
+    return null;
+  }
+
+  /// Get active session for a specific class
+  Future<Map<String, dynamic>?> getActiveSessionForClass(String classId) async {
+    try {
+      // Query only by status to avoid needing a Firebase composite index
+      final sessionsSnapshot = await _firestore
+          .collection('attendance_sessions')
+          .where('status', isEqualTo: 'active')
+          .get();
+          
+      // Filter by classId locally
+      var classSessions = sessionsSnapshot.docs
+          .where((doc) => doc.data()['classId'] == classId)
+          .toList();
+
+      if (classSessions.isNotEmpty) {
+        // Sort by startTime descending (newest first)
+        classSessions.sort((a, b) {
+          final timeA = a.data()['startTime'] as String? ?? '';
+          final timeB = b.data()['startTime'] as String? ?? '';
+          return timeB.compareTo(timeA);
+        });
+
+        final doc = classSessions.first;
+        final data = doc.data();
+        if (data.containsKey('sessionUuid')) {
+          return {
+            'sessionId': doc.id,
+            'sessionUuid': data['sessionUuid'],
+          };
+        }
+      }
+    } catch (e) {
+      print('Error getting active session: $e');
+    }
+    return null;
   }
 
   /// Get all attendance sessions for a class

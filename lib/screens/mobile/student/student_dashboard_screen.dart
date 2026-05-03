@@ -182,13 +182,13 @@ class _StudentDashboardScreenState extends State<StudentDashboardScreen> {
           ),
           ListTile(
             leading: Icon(Icons.bluetooth, color: Colors.blue[600]),
-            title: const Text('Broadcast Attendance'),
-            subtitle: const Text('Mark your presence'),
+            title: const Text('Mark Attendance'),
+            subtitle: const Text('Select a class to mark attendance'),
             onTap: () {
               Navigator.pop(context);
               Navigator.push(
                 context,
-                MaterialPageRoute(builder: (_) => const StudentBroadcastScreen()),
+                MaterialPageRoute(builder: (_) => const MyClassesScreen()),
               );
             },
           ),
@@ -477,12 +477,12 @@ class _StudentDashboardScreenState extends State<StudentDashboardScreen> {
                 _buildActionCard(
                   icon: Icons.bluetooth,
                   title: 'Mark Attendance',
-                  subtitle: 'Start broadcasting your presence',
+                  subtitle: 'Select a class to mark attendance',
                   color: Colors.blue,
                   onTap: () {
                     Navigator.push(
                       context,
-                      MaterialPageRoute(builder: (_) => const StudentBroadcastScreen()),
+                      MaterialPageRoute(builder: (_) => const MyClassesScreen()),
                     );
                   },
                 ),

@@ -5,8 +5,8 @@ import '../../../models/student_profile.dart';
 import '../../../models/attendance_record_v2.dart';
 import '../../../services/class_service.dart';
 import '../../../services/attendance_service.dart';
-import '../../../services/teacher_scan_service.dart';
-import '../../../constants/bluetooth_constants.dart';
+import '../../../services/teacher_broadcast_service.dart';
+import 'package:cloud_firestore/cloud_firestore.dart';
 import 'attendance_summary_screen.dart';
 
 class TakeAttendanceScreen extends StatefulWidget {
@@ -19,16 +19,15 @@ class TakeAttendanceScreen extends StatefulWidget {
 }
 
 class _TakeAttendanceScreenState extends State<TakeAttendanceScreen> {
-  final TeacherScanService _scanService = TeacherScanService();
+  final TeacherBroadcastService _broadcastService = TeacherBroadcastService();
 
   List<StudentProfile> _students = [];
   List<AttendanceRecordV2> _attendanceRecords = [];
   bool _isLoading = true;
-  bool _isScanning = false;
+  bool _isBroadcasting = false;
   String? _sessionId;
-  StreamSubscription? _scanSubscription;
-  final Set<String> _detectedStudents = {};
-  Map<String, DetectedStudent> _allDetectedDevices = {};
+  String? _sessionUuid;
+  StreamSubscription? _attendanceSubscription;
 
   @override
   void initState() {
@@ -38,8 +37,8 @@ class _TakeAttendanceScreenState extends State<TakeAttendanceScreen> {
 
   @override
   void dispose() {
-    _scanSubscription?.cancel();
-    _scanService.dispose();
+    _attendanceSubscription?.cancel();
+    _broadcastService.dispose();
     super.dispose();
   }
 
@@ -72,7 +71,7 @@ class _TakeAttendanceScreenState extends State<TakeAttendanceScreen> {
 
       print('Creating attendance session...');
       // Create attendance session
-      final sessionId = await AttendanceService().createSession(
+      final sessionData = await AttendanceService().createSession(
         classId: widget.classModel.id,
         className: widget.classModel.className,
         section: widget.classModel.section,
@@ -80,18 +79,23 @@ class _TakeAttendanceScreenState extends State<TakeAttendanceScreen> {
         teacherName: widget.classModel.teacherName,
         students: students,
       );
-      print('Session created: $sessionId');
+      final sessionId = sessionData['id'];
+      final sessionUuid = sessionData['sessionUuid'];
+      print('Session created: $sessionId with UUID: $sessionUuid');
 
-      print('Loading attendance records...');
+      print('Loading initial attendance records...');
       final records = await AttendanceService().getSessionRecords(sessionId);
-      print('Loaded ${records.length} attendance records');
 
       setState(() {
         _students = students;
         _sessionId = sessionId;
+        _sessionUuid = sessionUuid;
         _attendanceRecords = records;
         _isLoading = false;
       });
+
+      // Start listening to live updates
+      _startListeningToAttendance();
 
       print('✅ Take Attendance screen ready');
       print('Students: ${_students.length}');
@@ -108,30 +112,35 @@ class _TakeAttendanceScreenState extends State<TakeAttendanceScreen> {
     }
   }
 
-  Future<void> _startScanning() async {
-    // Check Bluetooth
-    if (!await _scanService.isBluetoothEnabled()) {
-      if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(
-            content: Text('Please enable Bluetooth to scan for students'),
-            backgroundColor: Colors.orange,
-          ),
-        );
-      }
-      return;
-    }
+  void _startListeningToAttendance() {
+    if (_sessionId == null) return;
 
-    // Check location services
-    if (!await _scanService.isLocationEnabled()) {
+    _attendanceSubscription = FirebaseFirestore.instance
+        .collection('attendance_sessions')
+        .doc(_sessionId)
+        .collection('records')
+        .snapshots()
+        .listen((snapshot) {
+      final records = snapshot.docs
+          .map((doc) => AttendanceRecordV2.fromMap(doc.data(), doc.id))
+          .toList();
+      
+      setState(() {
+        _attendanceRecords = records;
+      });
+    });
+  }
+
+  Future<void> _startBroadcastingSession() async {
+    if (_sessionUuid == null) return;
+
+    // Check Bluetooth
+    if (!await _broadcastService.isBluetoothEnabled()) {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
           const SnackBar(
-            content: Text(
-              'Please enable Location services for Bluetooth scanning',
-            ),
+            content: Text('Please enable Bluetooth to start class session'),
             backgroundColor: Colors.orange,
-            duration: Duration(seconds: 4),
           ),
         );
       }
@@ -139,7 +148,7 @@ class _TakeAttendanceScreenState extends State<TakeAttendanceScreen> {
     }
 
     // Request permissions
-    final permissionsGranted = await _scanService.requestPermissions();
+    final permissionsGranted = await _broadcastService.requestPermissions();
     if (!permissionsGranted) {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
@@ -152,84 +161,41 @@ class _TakeAttendanceScreenState extends State<TakeAttendanceScreen> {
       return;
     }
 
-    setState(() {
-      _isScanning = true;
-      _detectedStudents.clear();
-    });
-
-    // Build expected UUID map
-    Map<String, StudentProfile> expectedUuidToStudent = {};
-    for (var student in _students) {
-      final uuid = BluetoothConstants.generateStudentUuid(student.rollNumber).toUpperCase();
-      expectedUuidToStudent[uuid] = student;
-    }
-
-    // Start scanning with specific UUIDs
-    final success = await _scanService.startScanning(expectedUuidToStudent.keys.toList());
+    final success = await _broadcastService.startBroadcasting(_sessionUuid!);
     
-    if (!success) {
-      setState(() => _isScanning = false);
+    if (success) {
+      setState(() => _isBroadcasting = true);
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
           const SnackBar(
-            content: Text('Failed to start scanning'),
+            content: Text('Class Session Started! Students can now mark attendance.'),
+            backgroundColor: Colors.green,
+            duration: Duration(seconds: 3),
+          ),
+        );
+      }
+    } else {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text('Failed to start broadcasting session'),
             backgroundColor: Colors.red,
           ),
         );
       }
-      return;
     }
+  }
 
-    // Listen to detected students
-    _scanSubscription = _scanService.studentsStream.listen((detectedStudents) {
-      setState(() {
-        _allDetectedDevices = Map.from(detectedStudents);
-      });
-
-      for (var detected in detectedStudents.values) {
-        // detected.rollNumber contains the advertised UUID (converted to upper case)
-        final matchedStudent = expectedUuidToStudent[detected.rollNumber];
-        
-        if (matchedStudent != null) {
-          // Find the record
-          try {
-            final record = _attendanceRecords.firstWhere((r) => r.studentId == matchedStudent.userId);
-            if (record.status == 'absent') {
-              print('✅ Auto-Marking Present: ${matchedStudent.name}');
-              _markStudentPresent(matchedStudent.userId, 'auto');
-              _detectedStudents.add(detected.rollNumber);
-            }
-          } catch (e) {
-            // Record not found
-          }
-        }
-      }
-    });
+  Future<void> _stopBroadcastingSession() async {
+    await _broadcastService.stopBroadcasting();
+    setState(() => _isBroadcasting = false);
 
     if (mounted) {
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(
-          content: Text('Scanning for broadcasting students...'),
-          backgroundColor: Colors.blue,
-          duration: Duration(seconds: 2),
-        ),
-      );
-    }
-  }
-
-  Future<void> _stopScanning() async {
-    await _scanService.stopScanning();
-    await _scanSubscription?.cancel();
-
-    setState(() => _isScanning = false);
-
-    if (mounted) {
-      final detectedCount = _detectedStudents.length;
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text('Scan stopped. Detected $detectedCount student(s)'),
+          content: Text('Class Session Stopped.'),
           backgroundColor: Colors.orange,
-          duration: const Duration(seconds: 3),
+          duration: Duration(seconds: 2),
         ),
       );
     }
@@ -285,7 +251,7 @@ class _TakeAttendanceScreenState extends State<TakeAttendanceScreen> {
   Future<void> _finishAttendance() async {
     if (_sessionId == null) return;
 
-    await _stopScanning();
+    await _stopBroadcastingSession();
 
     final confirm = await showDialog<bool>(
       context: context,
@@ -430,12 +396,12 @@ class _TakeAttendanceScreenState extends State<TakeAttendanceScreen> {
                   const SizedBox(height: 12),
                   _buildHelpStep(
                     '1',
-                    'Students must open their app and tap "Start Broadcasting"',
+                    'Tap "Start Class Session" below to broadcast the class signal',
                   ),
-                  _buildHelpStep('2', 'Tap "Start Scanning" button below'),
+                  _buildHelpStep('2', 'Tell students to tap "Scan & Mark Attendance" on their app'),
                   _buildHelpStep(
                     '3',
-                    'Wait for students to be detected automatically',
+                    'Watch as students automatically appear as "Present" here',
                   ),
                   _buildHelpStep(
                     '4',
@@ -469,12 +435,9 @@ class _TakeAttendanceScreenState extends State<TakeAttendanceScreen> {
                         ),
                         const SizedBox(height: 8),
                         const Text(
-                          '• Ensure Bluetooth and Location are enabled',
+                          '• This phone will advertise a unique class session UUID',
                         ),
                         const Text('• Students should be within 10 meters'),
-                        const Text(
-                          '• Scan restarts automatically every 45 seconds',
-                        ),
                         const Text('• Keep app in foreground for best results'),
                       ],
                     ),
@@ -590,22 +553,22 @@ class _TakeAttendanceScreenState extends State<TakeAttendanceScreen> {
                     ),
                   ),
 
-                  // Scan Button - Compact
+                  // Broadcast Button - Compact
                   Padding(
                     padding: const EdgeInsets.symmetric(horizontal: 12),
                     child: SizedBox(
                       width: double.infinity,
                       child: ElevatedButton.icon(
-                        onPressed: _isScanning ? _stopScanning : _startScanning,
+                        onPressed: _isBroadcasting ? _stopBroadcastingSession : _startBroadcastingSession,
                         icon: Icon(
-                          _isScanning ? Icons.stop : Icons.bluetooth_searching,
+                          _isBroadcasting ? Icons.stop : Icons.bluetooth_connected,
                         ),
                         label: Text(
-                          _isScanning ? 'Stop Scanning' : 'Start Scanning',
+                          _isBroadcasting ? 'Stop Class Session' : 'Start Class Session',
                         ),
                         style: ElevatedButton.styleFrom(
                           backgroundColor:
-                              _isScanning ? Colors.red : Colors.blue[600],
+                              _isBroadcasting ? Colors.red : Colors.blue[600],
                           foregroundColor: Colors.white,
                           padding: const EdgeInsets.symmetric(vertical: 12),
                         ),
@@ -615,116 +578,7 @@ class _TakeAttendanceScreenState extends State<TakeAttendanceScreen> {
 
                   const SizedBox(height: 8),
 
-                // Detected Devices Section - Collapsible (Only show matched students)
-                if (_isScanning && _allDetectedDevices.isNotEmpty)
-                  Builder(
-                    builder: (context) {
-                      // Filter to show devices that match enrolled students
-                      // The device.rollNumber now contains the advertised UUID
-                      final matchedDevices = _allDetectedDevices.values.where((device) {
-                        return _students.any((student) {
-                          final uuid = BluetoothConstants.generateStudentUuid(student.rollNumber).toUpperCase();
-                          return uuid == device.rollNumber;
-                        });
-                      }).toList();
 
-                        // Only show section if there are matched devices
-                        if (matchedDevices.isEmpty) {
-                          return const SizedBox.shrink();
-                        }
-
-                      return Padding(
-                        padding: const EdgeInsets.symmetric(horizontal: 12),
-                        child: Card(
-                          margin: EdgeInsets.zero,
-                          color: Colors.green[50],
-                          child: ExpansionTile(
-                            title: Text(
-                              'Detected Students (${matchedDevices.length})',
-                              style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 14, color: Colors.green),
-                            ),
-                            subtitle: const Text('Broadcasting students nearby', style: TextStyle(fontSize: 12)),
-                            children: matchedDevices.map((device) {
-                              // Find the matching enrolled student
-                              final matchedStudent = _students.firstWhere(
-                                (student) {
-                                  final uuid = BluetoothConstants.generateStudentUuid(student.rollNumber).toUpperCase();
-                                  return uuid == device.rollNumber;
-                                },
-                                orElse: () => _students.first,
-                              );
-
-                                    return ListTile(
-                                      dense: true,
-                                      contentPadding:
-                                          const EdgeInsets.symmetric(
-                                            horizontal: 16,
-                                            vertical: 4,
-                                          ),
-                                      leading: const Icon(
-                                        Icons.bluetooth_connected,
-                                        size: 18,
-                                        color: Colors.green,
-                                      ),
-                                      title: Text(
-                                        matchedStudent.name,
-                                        style: const TextStyle(
-                                          fontSize: 13,
-                                          fontWeight: FontWeight.bold,
-                                        ),
-                                      ),
-                                      subtitle: Column(
-                                        crossAxisAlignment:
-                                            CrossAxisAlignment.start,
-                                        children: [
-                                          Text(
-                                            'Roll: ${matchedStudent.rollNumber}',
-                                            style: const TextStyle(
-                                              fontSize: 11,
-                                            ),
-                                          ),
-                                          if (matchedStudent
-                                              .bluetoothDeviceId
-                                              .isNotEmpty)
-                                            Text(
-                                              'Device: ${matchedStudent.bluetoothDeviceId}',
-                                              style: TextStyle(
-                                                fontSize: 10,
-                                                color: Colors.grey[600],
-                                              ),
-                                            ),
-                                          Text(
-                                            'Signal: ${device.rssi} dBm',
-                                            style: TextStyle(
-                                              fontSize: 10,
-                                              color: Colors.grey[600],
-                                            ),
-                                          ),
-                                        ],
-                                      ),
-                                      trailing: Icon(
-                                        _detectedStudents.contains(
-                                              device.rollNumber,
-                                            )
-                                            ? Icons.check_circle
-                                            : Icons.radio_button_unchecked,
-                                        size: 18,
-                                        color:
-                                            _detectedStudents.contains(
-                                                  device.rollNumber,
-                                                )
-                                                ? Colors.green
-                                                : Colors.grey,
-                                      ),
-                                    );
-                                  }).toList(),
-                            ),
-                          ),
-                        );
-                      },
-                    ),
-
-                  const SizedBox(height: 8),
 
                   // Student List Header
                   Padding(
