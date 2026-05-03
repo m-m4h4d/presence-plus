@@ -18,5 +18,12 @@ class BluetoothConstants {
     // Format as standard Bluetooth Base UUID to guarantee hardware compatibility
     return '${hexStr.substring(0, 8)}-0000-1000-8000-00805f9b34fb';
   }
+
+  // Format device name for fallback mode
+  static String formatDeviceName(String rollNumber, String name) {
+    final shortName = name.split(' ').first;
+    final deviceName = 'ATT_${rollNumber}_$shortName';
+    return deviceName.length > 20 ? deviceName.substring(0, 20) : deviceName;
+  }
 }
 

@@ -3,7 +3,7 @@ import 'package:firebase_auth/firebase_auth.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import '../../../models/class_model.dart';
 import '../../../services/class_service.dart';
-
+import 'student_broadcast_screen.dart';
 class MyClassesScreen extends StatefulWidget {
   const MyClassesScreen({super.key});
 
@@ -234,6 +234,26 @@ class _MyClassesScreenState extends State<MyClassesScreen> {
                   ),
                 ),
               ],
+            ),
+            const SizedBox(height: 12),
+            SizedBox(
+              width: double.infinity,
+              child: ElevatedButton.icon(
+                onPressed: () {
+                  Navigator.push(
+                    context,
+                    MaterialPageRoute(
+                      builder: (_) => StudentBroadcastScreen(classModel: classModel),
+                    ),
+                  );
+                },
+                icon: const Icon(Icons.bluetooth),
+                label: const Text('Mark Attendance'),
+                style: ElevatedButton.styleFrom(
+                  backgroundColor: Colors.blue[600],
+                  foregroundColor: Colors.white,
+                ),
+              ),
             ),
           ],
         ),

@@ -1,21 +1,27 @@
 import 'package:flutter/material.dart';
 import 'package:firebase_auth/firebase_auth.dart';
+import 'package:cloud_firestore/cloud_firestore.dart';
+import 'dart:async';
 import '../../../services/student_profile_service.dart';
-import '../../../services/student_broadcast_service.dart';
+import '../../../services/student_scan_service.dart';
+import '../../../services/attendance_service.dart';
 import '../../../models/student_profile.dart';
+import '../../../models/class_model.dart';
 
 class StudentBroadcastScreen extends StatefulWidget {
-  const StudentBroadcastScreen({super.key});
+  final ClassModel classModel;
+  const StudentBroadcastScreen({super.key, required this.classModel});
 
   @override
   State<StudentBroadcastScreen> createState() => _StudentBroadcastScreenState();
 }
 
 class _StudentBroadcastScreenState extends State<StudentBroadcastScreen> {
-  final StudentBroadcastService _broadcastService = StudentBroadcastService();
-  bool isAdvertising = false;
+  final StudentScanService _scanService = StudentScanService();
+  bool _isScanning = false;
   StudentProfile? _profile;
   bool _profileLoading = true;
+  bool _alreadyMarked = false;
 
   @override
   void initState() {
@@ -25,7 +31,7 @@ class _StudentBroadcastScreenState extends State<StudentBroadcastScreen> {
 
   @override
   void dispose() {
-    _broadcastService.dispose();
+    _scanService.dispose();
     super.dispose();
   }
 
@@ -50,7 +56,7 @@ class _StudentBroadcastScreenState extends State<StudentBroadcastScreen> {
     }
   }
 
-  Future<void> _startBroadcasting() async {
+  Future<void> _startScanningForAttendance() async {
     if (_profile == null) {
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(
@@ -61,12 +67,12 @@ class _StudentBroadcastScreenState extends State<StudentBroadcastScreen> {
       return;
     }
 
-    final hasPermissions = await _broadcastService.requestPermissions();
+    final hasPermissions = await _scanService.requestPermissions();
     if (!hasPermissions) {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
           const SnackBar(
-            content: Text('Bluetooth permissions are required to broadcast'),
+            content: Text('Bluetooth permissions are required to scan'),
             backgroundColor: Colors.red,
           ),
         );
@@ -74,27 +80,75 @@ class _StudentBroadcastScreenState extends State<StudentBroadcastScreen> {
       return;
     }
 
-    final success = await _broadcastService.startBroadcasting(
-      rollNumber: _profile!.rollNumber,
-      name: _profile!.name,
-    );
+    setState(() {
+      _isScanning = true;
+      _alreadyMarked = false;
+    });
 
-    if (success) {
-      setState(() => isAdvertising = true);
-      if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(
-            content: Text('Broadcasting started! Keep this screen open.'),
-            backgroundColor: Colors.green,
-            duration: Duration(seconds: 2),
-          ),
-        );
+    try {
+      // 1. Fetch active sessionUuid from Firebase for this specific class
+      final sessionData = await AttendanceService().getActiveSessionForClass(widget.classModel.id);
+      
+      if (sessionData == null) {
+        throw Exception('No active class session found for ${widget.classModel.className} right now.');
       }
-    } else {
+      
+      final String sessionId = sessionData['sessionId'];
+      final String sessionUuid = sessionData['sessionUuid'];
+
+      // 2. Start scanning with timeout
+      final success = await _scanService.startScanning(
+        sessionUuid: sessionUuid,
+        onFound: () async {
+          if (_alreadyMarked) return;
+          _alreadyMarked = true;
+          
+          await _scanService.stopScanning();
+          
+          await _markAttendance(sessionId, 'ble_scan');
+          
+          if (mounted) {
+            setState(() => _isScanning = false);
+            _showSuccessScreen();
+          }
+        },
+      );
+
+      if (success) {
+        // 3. Setup 10-second timeout
+        Future.delayed(const Duration(seconds: 10), () async {
+          if (mounted && _isScanning && !_alreadyMarked) {
+            await _scanService.stopScanning();
+            setState(() => _isScanning = false);
+            
+            if (mounted) {
+              ScaffoldMessenger.of(context).showSnackBar(
+                const SnackBar(
+                  content: Text('Teacher not found. Ensure you are nearby and try again.'),
+                  backgroundColor: Colors.orange,
+                  duration: Duration(seconds: 4),
+                ),
+              );
+            }
+          }
+        });
+      } else {
+        setState(() => _isScanning = false);
+        if (mounted) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            const SnackBar(
+              content: Text('Failed to start scanning. Check Bluetooth.'),
+              backgroundColor: Colors.red,
+            ),
+          );
+        }
+      }
+    } catch (e) {
+      setState(() => _isScanning = false);
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(
-            content: Text('Failed to start broadcasting. Check Bluetooth.'),
+          SnackBar(
+            content: Text(e.toString().replaceAll('Exception: ', '')),
             backgroundColor: Colors.red,
           ),
         );
@@ -102,26 +156,80 @@ class _StudentBroadcastScreenState extends State<StudentBroadcastScreen> {
     }
   }
 
-  Future<void> _stopBroadcasting() async {
-    await _broadcastService.stopBroadcasting();
-    setState(() => isAdvertising = false);
+  Future<void> _markAttendance(String sessionId, String method) async {
+    final user = FirebaseAuth.instance.currentUser;
+    if (user == null || _profile == null) return;
+
+    final recordsSnapshot = await FirebaseFirestore.instance
+        .collection('attendance_sessions')
+        .doc(sessionId)
+        .collection('records')
+        .where('studentId', isEqualTo: user.uid)
+        .get();
+
+    if (recordsSnapshot.docs.isEmpty) return;
+
+    final recordDoc = recordsSnapshot.docs.first;
     
-    if (mounted) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text('Broadcasting stopped'),
-          backgroundColor: Colors.orange,
-          duration: Duration(seconds: 2),
+    // Strict overwrite protection
+    await recordDoc.reference.set({
+      'status': 'present',
+      'markingMethod': method,
+      'markedAt': DateTime.now().toIso8601String(),
+    }, SetOptions(merge: true));
+    
+    // Update count
+    await AttendanceService().markPresent(
+      sessionId: sessionId,
+      studentId: user.uid,
+      markingMethod: method,
+    );
+  }
+
+  Future<void> _stopScanning() async {
+    await _scanService.stopScanning();
+    setState(() => _isScanning = false);
+  }
+  
+  void _showSuccessScreen() {
+    showDialog(
+      context: context,
+      barrierDismissible: false,
+      builder: (context) => AlertDialog(
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
+        content: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            const Icon(Icons.check_circle, color: Colors.green, size: 80),
+            const SizedBox(height: 20),
+            const Text(
+              'Attendance Marked Successfully!',
+              textAlign: TextAlign.center,
+              style: TextStyle(fontSize: 20, fontWeight: FontWeight.bold),
+            ),
+            const SizedBox(height: 20),
+            ElevatedButton(
+              onPressed: () {
+                Navigator.pop(context); // Close dialog
+                Navigator.pop(context); // Go back
+              },
+              style: ElevatedButton.styleFrom(
+                backgroundColor: Colors.green,
+                foregroundColor: Colors.white,
+              ),
+              child: const Text('Back to Home'),
+            ),
+          ],
         ),
-      );
-    }
+      ),
+    );
   }
 
   @override
   Widget build(BuildContext context) {
     return Scaffold(
       appBar: AppBar(
-        title: const Text('Mark Attendance'),
+        title: Text('Mark Attendance - ${widget.classModel.className}'),
         backgroundColor: Colors.indigo[600],
         foregroundColor: Colors.white,
       ),
@@ -180,34 +288,37 @@ class _StudentBroadcastScreenState extends State<StudentBroadcastScreen> {
                     width: double.infinity,
                     padding: const EdgeInsets.all(20),
                     decoration: BoxDecoration(
-                      color: isAdvertising ? Colors.green[50] : Colors.grey[100],
+                      color: _isScanning ? Colors.blue[50] : Colors.grey[100],
                       borderRadius: BorderRadius.circular(12),
                       border: Border.all(
-                        color: isAdvertising ? Colors.green : Colors.grey[300]!,
+                        color: _isScanning ? Colors.blue : Colors.grey[300]!,
                         width: 2,
                       ),
                     ),
                     child: Column(
                       children: [
-                        Icon(
-                          isAdvertising ? Icons.bluetooth_connected : Icons.bluetooth_disabled,
-                          size: 64,
-                          color: isAdvertising ? Colors.green : Colors.grey,
-                        ),
+                        if (_isScanning)
+                           const CircularProgressIndicator()
+                        else
+                          Icon(
+                            Icons.bluetooth_searching,
+                            size: 64,
+                            color: Colors.grey[600],
+                          ),
                         const SizedBox(height: 16),
                         Text(
-                          isAdvertising ? 'Broadcasting Active' : 'Not Broadcasting',
+                          _isScanning ? 'Scanning for Teacher...' : 'Ready to Mark Attendance',
                           style: TextStyle(
                             fontSize: 20,
                             fontWeight: FontWeight.bold,
-                            color: isAdvertising ? Colors.green[700] : Colors.grey[700],
+                            color: _isScanning ? Colors.blue[700] : Colors.grey[700],
                           ),
                         ),
                         const SizedBox(height: 8),
                         Text(
-                          isAdvertising
-                              ? 'Your attendance is being broadcast'
-                              : 'Start broadcasting to mark attendance',
+                          _isScanning
+                              ? 'Please wait, checking for teacher\'s signal.'
+                              : 'Tap the button below when teacher starts class session.',
                           textAlign: TextAlign.center,
                           style: TextStyle(
                             fontSize: 14,
@@ -224,14 +335,14 @@ class _StudentBroadcastScreenState extends State<StudentBroadcastScreen> {
                   SizedBox(
                     width: double.infinity,
                     child: ElevatedButton.icon(
-                      onPressed: isAdvertising ? _stopBroadcasting : _startBroadcasting,
-                      icon: Icon(isAdvertising ? Icons.stop : Icons.bluetooth),
+                      onPressed: _isScanning ? _stopScanning : _startScanningForAttendance,
+                      icon: Icon(_isScanning ? Icons.stop : Icons.bluetooth_searching),
                       label: Text(
-                        isAdvertising ? 'Stop Broadcasting' : 'Start Broadcasting',
+                        _isScanning ? 'Stop Scanning' : 'Scan & Mark Attendance',
                         style: const TextStyle(fontSize: 16),
                       ),
                       style: ElevatedButton.styleFrom(
-                        backgroundColor: isAdvertising ? Colors.red : Colors.green,
+                        backgroundColor: _isScanning ? Colors.red : Colors.green,
                         foregroundColor: Colors.white,
                         padding: const EdgeInsets.symmetric(vertical: 16),
                       ),
@@ -266,52 +377,10 @@ class _StudentBroadcastScreenState extends State<StudentBroadcastScreen> {
                           ],
                         ),
                         const SizedBox(height: 12),
-                        _buildInstructionStep('1', 'Tap "Start Broadcasting" button'),
-                        _buildInstructionStep('2', 'Keep this screen open'),
-                        _buildInstructionStep('3', 'Wait for teacher to scan'),
-                        _buildInstructionStep('4', 'Your attendance will be marked automatically'),
-                      ],
-                    ),
-                  ),
-
-                  const SizedBox(height: 16),
-
-                  // Important Notes
-                  Container(
-                    padding: const EdgeInsets.all(16),
-                    decoration: BoxDecoration(
-                      color: Colors.amber[50],
-                      borderRadius: BorderRadius.circular(12),
-                      border: Border.all(color: Colors.amber[200]!),
-                    ),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Row(
-                          children: [
-                            Icon(Icons.warning_amber, color: Colors.amber[700]),
-                            const SizedBox(width: 8),
-                            Text(
-                              'Important',
-                              style: TextStyle(
-                                fontSize: 16,
-                                fontWeight: FontWeight.bold,
-                                color: Colors.amber[700],
-                              ),
-                            ),
-                          ],
-                        ),
-                        const SizedBox(height: 12),
-                        Text(
-                          '• Keep Bluetooth enabled\n'
-                          '• Stay within 10 meters of teacher\n'
-                          '• Keep app in foreground\n'
-                          '• Don\'t close the app while broadcasting',
-                          style: TextStyle(
-                            fontSize: 14,
-                            color: Colors.amber[900],
-                          ),
-                        ),
+                        _buildInstructionStep('1', 'Wait for teacher to start class session'),
+                        _buildInstructionStep('2', 'Tap "Scan & Mark Attendance" button'),
+                        _buildInstructionStep('3', 'Your phone will find the teacher automatically'),
+                        _buildInstructionStep('4', 'Success screen will appear'),
                       ],
                     ),
                   ),
@@ -357,3 +426,4 @@ class _StudentBroadcastScreenState extends State<StudentBroadcastScreen> {
     );
   }
 }
+
