@@ -52,6 +52,7 @@ class _StudentLoginScreenState extends State<StudentLoginScreen> {
             .doc(user.uid)
             .get();
 
+        if (!mounted) return;
         if (!studentDoc.exists) {
           // Profile doesn't exist, go to complete profile screen
           Navigator.pushReplacement(

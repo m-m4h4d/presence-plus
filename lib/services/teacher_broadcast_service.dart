@@ -1,4 +1,5 @@
 import 'dart:io';
+import 'package:flutter/foundation.dart';
 import 'package:flutter_ble_peripheral/flutter_ble_peripheral.dart';
 import 'package:flutter_blue_plus/flutter_blue_plus.dart';
 import 'package:permission_handler/permission_handler.dart';
@@ -36,7 +37,7 @@ class TeacherBroadcastService {
       }
       return true;
     } catch (e) {
-      print('Error checking Bluetooth state: $e');
+      debugPrint('Error checking Bluetooth state: $e');
       return false;
     }
   }
@@ -45,10 +46,10 @@ class TeacherBroadcastService {
     try {
       if (_isAdvertising) return true;
 
-      print('Teacher: Starting BLE advertising for session $sessionUuid');
+      debugPrint('Teacher: Starting BLE advertising for session $sessionUuid');
 
       if (!await isBluetoothEnabled()) {
-        print('Bluetooth is off');
+        debugPrint('Bluetooth is off');
         return false;
       }
 
@@ -75,10 +76,10 @@ class TeacherBroadcastService {
       );
 
       _isAdvertising = true;
-      print('Teacher: Successfully broadcasting session UUID');
+      debugPrint('Teacher: Successfully broadcasting session UUID');
       return true;
     } catch (e) {
-      print('Teacher: Error starting BLE advertising: $e');
+      debugPrint('Teacher: Error starting BLE advertising: $e');
       _isAdvertising = false;
       return false;
     }
@@ -90,10 +91,10 @@ class TeacherBroadcastService {
         await _peripheral.stop();
         await Future.delayed(const Duration(milliseconds: 500));
         _isAdvertising = false;
-        print('Teacher: BLE advertising stopped');
+        debugPrint('Teacher: BLE advertising stopped');
       }
     } catch (e) {
-      print('Teacher: Error stopping BLE advertising: $e');
+      debugPrint('Teacher: Error stopping BLE advertising: $e');
       _isAdvertising = false;
     }
   }

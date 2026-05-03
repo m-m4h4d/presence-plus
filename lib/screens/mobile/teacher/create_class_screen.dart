@@ -41,8 +41,8 @@ class _CreateClassScreenState extends State<CreateClassScreen> {
       final user = FirebaseAuth.instance.currentUser;
       if (user == null) throw Exception('User not logged in');
 
-      print('Creating class for teacher: ${user.uid}');
-      print('Teacher name: ${user.displayName ?? user.email ?? 'Teacher'}');
+      debugPrint('Creating class for teacher: ${user.uid}');
+      debugPrint('Teacher name: ${user.displayName ?? user.email ?? 'Teacher'}');
       
       final classId = await _classService.createClass(
         teacherId: user.uid,
@@ -55,7 +55,7 @@ class _CreateClassScreenState extends State<CreateClassScreen> {
         maxStudents: int.parse(_maxStudentsController.text),
       );
 
-      print('Class created successfully with ID: $classId');
+      debugPrint('Class created successfully with ID: $classId');
 
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
@@ -68,8 +68,8 @@ class _CreateClassScreenState extends State<CreateClassScreen> {
         Navigator.pop(context, true);
       }
     } catch (e, stackTrace) {
-      print('Error creating class: $e');
-      print('Stack trace: $stackTrace');
+      debugPrint('Error creating class: $e');
+      debugPrint('Stack trace: $stackTrace');
       setState(() => _isLoading = false);
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(

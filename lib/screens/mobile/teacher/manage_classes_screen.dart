@@ -30,11 +30,11 @@ class _ManageClassesScreenState extends State<ManageClassesScreen> {
     try {
       final user = FirebaseAuth.instance.currentUser;
       if (user != null) {
-        print('Loading classes for teacher: ${user.uid}');
+        debugPrint('Loading classes for teacher: ${user.uid}');
         final classes = await _classService.getTeacherClasses(user.uid);
-        print('Loaded ${classes.length} classes');
+        debugPrint('Loaded ${classes.length} classes');
         for (var cls in classes) {
-          print('Class: ${cls.className} (${cls.id})');
+          debugPrint('Class: ${cls.className} (${cls.id})');
         }
         setState(() {
           _classes = classes;
@@ -42,8 +42,8 @@ class _ManageClassesScreenState extends State<ManageClassesScreen> {
         });
       }
     } catch (e, stackTrace) {
-      print('Error loading classes: $e');
-      print('Stack trace: $stackTrace');
+      debugPrint('Error loading classes: $e');
+      debugPrint('Stack trace: $stackTrace');
       setState(() => _isLoading = false);
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
@@ -317,7 +317,7 @@ class _ManageClassesScreenState extends State<ManageClassesScreen> {
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
       decoration: BoxDecoration(
-        color: color.withOpacity(0.1),
+        color: color.withValues(alpha: 0.1),
         borderRadius: BorderRadius.circular(8),
       ),
       child: Row(

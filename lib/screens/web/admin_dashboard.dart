@@ -56,7 +56,7 @@ class AdminDashboard extends StatelessWidget {
                         borderRadius: BorderRadius.circular(12),
                         boxShadow: [
                           BoxShadow(
-                            color: Colors.black.withOpacity(0.05),
+                            color: Colors.black.withValues(alpha: 0.05),
                             blurRadius: 10,
                           ),
                         ],
@@ -77,7 +77,7 @@ class AdminDashboard extends StatelessWidget {
 
   Widget _buildNavItem(IconData icon, String title, bool isSelected) {
     return Container(
-      color: isSelected ? Colors.blue.withOpacity(0.1) : null,
+      color: isSelected ? Colors.blue.withValues(alpha: 0.1) : null,
       child: ListTile(
         leading: Icon(icon, color: isSelected ? Colors.blue[800] : Colors.grey),
         title: Text(
@@ -101,7 +101,7 @@ class AdminDashboard extends StatelessWidget {
           border: Border(left: BorderSide(color: color, width: 4)),
           boxShadow: [
             BoxShadow(
-              color: Colors.black.withOpacity(0.05),
+              color: Colors.black.withValues(alpha: 0.05),
               blurRadius: 10,
               offset: const Offset(0, 4),
             ),

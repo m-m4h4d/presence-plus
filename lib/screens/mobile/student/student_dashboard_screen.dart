@@ -74,21 +74,21 @@ class _StudentDashboardScreenState extends State<StudentDashboardScreen> {
 
     if (confirm == true) {
       try {
-        print('Logging out...');
+        debugPrint('Logging out...');
 
         // Sign out from Firebase
         await AuthService().signOut();
-        print('Sign out successful');
+        debugPrint('Sign out successful');
 
         // Navigate using the captured navigator reference
-        print('Navigating to role selection screen...');
+        debugPrint('Navigating to role selection screen...');
         navigator.pushAndRemoveUntil(
           MaterialPageRoute(builder: (_) => const RoleSelectionScreen()),
           (route) => false,
         );
-        print('Navigation complete');
+        debugPrint('Navigation complete');
       } catch (e) {
-        print('Error during logout: $e');
+        debugPrint('Error during logout: $e');
       }
     }
   }
@@ -543,7 +543,7 @@ class _StudentDashboardScreenState extends State<StudentDashboardScreen> {
               Container(
                 padding: const EdgeInsets.all(12),
                 decoration: BoxDecoration(
-                  color: color.withOpacity(0.1),
+                  color: color.withValues(alpha: 0.1),
                   borderRadius: BorderRadius.circular(12),
                 ),
                 child: Icon(icon, color: color, size: 28),

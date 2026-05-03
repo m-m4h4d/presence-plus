@@ -1,5 +1,6 @@
 import 'package:universal_ble/universal_ble.dart';
 import 'package:flutter/services.dart';
+import 'package:flutter/foundation.dart';
 
 class UniversalBleService {
   static const int manufacturerId = 0xFFFF;
@@ -49,7 +50,7 @@ class UniversalBleService {
       });
       return result == true;
     } on PlatformException catch (e) {
-      print('Error starting BLE advertising: ${e.message}');
+      debugPrint('Error starting BLE advertising: ${e.message}');
       throw Exception('Failed to start advertising: ${e.message}');
     }
   }
@@ -60,7 +61,7 @@ class UniversalBleService {
       final result = await _advertiserChannel.invokeMethod('stopAdvertising');
       return result == true;
     } on PlatformException catch (e) {
-      print('Error stopping BLE advertising: ${e.message}');
+      debugPrint('Error stopping BLE advertising: ${e.message}');
       return false;
     }
   }

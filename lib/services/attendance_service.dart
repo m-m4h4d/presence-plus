@@ -1,4 +1,5 @@
 import 'dart:io';
+import 'package:flutter/foundation.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:csv/csv.dart';
 import 'package:path_provider/path_provider.dart';
@@ -186,7 +187,7 @@ class AttendanceService {
         }
       }
     } catch (e) {
-      print('Error getting active session: $e');
+      debugPrint('Error getting active session: $e');
     }
     return null;
   }
@@ -223,7 +224,7 @@ class AttendanceService {
         }
       }
     } catch (e) {
-      print('Error getting active session: $e');
+      debugPrint('Error getting active session: $e');
     }
     return null;
   }

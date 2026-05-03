@@ -81,7 +81,7 @@ class _MyClassesScreenState extends State<MyClassesScreen> {
 
       return presentCount;
     } catch (e) {
-      print('Error getting attendance count: $e');
+      debugPrint('Error getting attendance count: $e');
       return 0;
     }
   }

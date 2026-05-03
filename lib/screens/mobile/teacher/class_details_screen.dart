@@ -31,7 +31,7 @@ class _ClassDetailsScreenState extends State<ClassDetailsScreen> {
   Future<void> _loadStudents() async {
     setState(() => _isLoading = true);
     try {
-      print('Loading students for class: ${widget.classModel.id}');
+      debugPrint('Loading students for class: ${widget.classModel.id}');
       final students = await _classService.getEnrolledStudents(
         widget.classModel.id,
       );
@@ -39,9 +39,9 @@ class _ClassDetailsScreenState extends State<ClassDetailsScreen> {
         widget.classModel.id,
       );
 
-      print('Loaded ${students.length} students, enrollment count: $count');
+      debugPrint('Loaded ${students.length} students, enrollment count: $count');
       for (var student in students) {
-        print('Student: ${student.name} (${student.rollNumber})');
+        debugPrint('Student: ${student.name} (${student.rollNumber})');
       }
 
       setState(() {
@@ -50,8 +50,8 @@ class _ClassDetailsScreenState extends State<ClassDetailsScreen> {
         _isLoading = false;
       });
     } catch (e, stackTrace) {
-      print('Error loading students: $e');
-      print('Stack trace: $stackTrace');
+      debugPrint('Error loading students: $e');
+      debugPrint('Stack trace: $stackTrace');
       setState(() => _isLoading = false);
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
@@ -277,9 +277,9 @@ class _ClassDetailsScreenState extends State<ClassDetailsScreen> {
                 Container(
                   padding: const EdgeInsets.all(12),
                   decoration: BoxDecoration(
-                    color: Colors.white.withOpacity(0.2),
+                    color: Colors.white.withValues(alpha: 0.2),
                     borderRadius: BorderRadius.circular(8),
-                    border: Border.all(color: Colors.white.withOpacity(0.3)),
+                    border: Border.all(color: Colors.white.withValues(alpha: 0.3)),
                   ),
                   child: Row(
                     children: [
@@ -498,9 +498,9 @@ class _ClassDetailsScreenState extends State<ClassDetailsScreen> {
     return Container(
       padding: const EdgeInsets.all(12),
       decoration: BoxDecoration(
-        color: color.withOpacity(0.1),
+        color: color.withValues(alpha: 0.1),
         borderRadius: BorderRadius.circular(10),
-        border: Border.all(color: color.withOpacity(0.3)),
+        border: Border.all(color: color.withValues(alpha: 0.3)),
       ),
       child: Column(
         children: [
@@ -517,7 +517,7 @@ class _ClassDetailsScreenState extends State<ClassDetailsScreen> {
           const SizedBox(height: 2),
           Text(
             label,
-            style: TextStyle(fontSize: 11, color: color.withOpacity(0.8)),
+            style: TextStyle(fontSize: 11, color: color.withValues(alpha: 0.8)),
             textAlign: TextAlign.center,
             maxLines: 1,
             overflow: TextOverflow.ellipsis,
