@@ -7,9 +7,9 @@ import '../../../models/student_profile.dart';
 import '../role_selection_screen.dart';
 import 'browse_classes_screen.dart';
 import 'my_classes_screen.dart';
-import 'student_broadcast_screen.dart';
 import 'student_profile_screen.dart';
 import '../../settings_screen.dart';
+
 class StudentDashboardScreen extends StatefulWidget {
   const StudentDashboardScreen({super.key});
 
@@ -36,7 +36,7 @@ class _StudentDashboardScreenState extends State<StudentDashboardScreen> {
       if (user != null) {
         final profile = await StudentProfileService().getProfile(user.uid);
         final classes = await _classService.getStudentClasses(user.uid);
-        
+
         setState(() {
           _profile = profile;
           _classCount = classes.length;
@@ -51,34 +51,35 @@ class _StudentDashboardScreenState extends State<StudentDashboardScreen> {
   Future<void> _logout() async {
     // Capture navigator reference BEFORE any async operations
     final navigator = Navigator.of(context, rootNavigator: true);
-    
+
     final confirm = await showDialog<bool>(
       context: context,
-      builder: (context) => AlertDialog(
-        title: const Text('Logout'),
-        content: const Text('Are you sure you want to logout?'),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(context, false),
-            child: const Text('Cancel'),
+      builder:
+          (context) => AlertDialog(
+            title: const Text('Logout'),
+            content: const Text('Are you sure you want to logout?'),
+            actions: [
+              TextButton(
+                onPressed: () => Navigator.pop(context, false),
+                child: const Text('Cancel'),
+              ),
+              ElevatedButton(
+                onPressed: () => Navigator.pop(context, true),
+                style: ElevatedButton.styleFrom(backgroundColor: Colors.red),
+                child: const Text('Logout'),
+              ),
+            ],
           ),
-          ElevatedButton(
-            onPressed: () => Navigator.pop(context, true),
-            style: ElevatedButton.styleFrom(backgroundColor: Colors.red),
-            child: const Text('Logout'),
-          ),
-        ],
-      ),
     );
 
     if (confirm == true) {
       try {
         print('Logging out...');
-        
+
         // Sign out from Firebase
         await AuthService().signOut();
         print('Sign out successful');
-        
+
         // Navigate using the captured navigator reference
         print('Navigating to role selection screen...');
         navigator.pushAndRemoveUntil(
@@ -109,37 +110,34 @@ class _StudentDashboardScreenState extends State<StudentDashboardScreen> {
               child: CircleAvatar(
                 radius: 25,
                 backgroundColor: Colors.white,
-                backgroundImage: _profile?.profileImageUrl != null
-                    ? NetworkImage(_profile!.profileImageUrl!)
-                    : null,
-                child: _profile?.profileImageUrl == null
-                    ? Text(
-                        (_profile?.name.isNotEmpty == true 
-                            ? _profile!.name[0] 
-                            : user?.email?[0] ?? 'S').toUpperCase(),
-                        style: TextStyle(
-                          fontSize: 22,
-                          fontWeight: FontWeight.bold,
-                          color: Colors.indigo[600],
-                        ),
-                      )
-                    : null,
+                backgroundImage:
+                    _profile?.profileImageUrl != null
+                        ? NetworkImage(_profile!.profileImageUrl!)
+                        : null,
+                child:
+                    _profile?.profileImageUrl == null
+                        ? Text(
+                          (_profile?.name.isNotEmpty == true
+                                  ? _profile!.name[0]
+                                  : user?.email?[0] ?? 'S')
+                              .toUpperCase(),
+                          style: TextStyle(
+                            fontSize: 22,
+                            fontWeight: FontWeight.bold,
+                            color: Colors.indigo[600],
+                          ),
+                        )
+                        : null,
               ),
             ),
             accountName: Text(
               _profile?.name ?? 'Student',
-              style: const TextStyle(
-                fontSize: 14,
-                fontWeight: FontWeight.bold,
-              ),
+              style: const TextStyle(fontSize: 14, fontWeight: FontWeight.bold),
             ),
             accountEmail: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text(
-                  user?.email ?? '',
-                  style: const TextStyle(fontSize: 14),
-                ),
+                Text(user?.email ?? '', style: const TextStyle(fontSize: 14)),
                 if (_profile != null)
                   Text(
                     'Roll No: ${_profile!.rollNumber}',
@@ -226,40 +224,41 @@ class _StudentDashboardScreenState extends State<StudentDashboardScreen> {
               Navigator.pop(context);
               showDialog(
                 context: context,
-                builder: (context) => AlertDialog(
-                  title: const Text('Help & Support'),
-                  content: const SingleChildScrollView(
-                    child: Column(
-                      mainAxisSize: MainAxisSize.min,
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          'How to use:',
-                          style: TextStyle(fontWeight: FontWeight.bold),
+                builder:
+                    (context) => AlertDialog(
+                      title: const Text('Help & Support'),
+                      content: const SingleChildScrollView(
+                        child: Column(
+                          mainAxisSize: MainAxisSize.min,
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              'How to use:',
+                              style: TextStyle(fontWeight: FontWeight.bold),
+                            ),
+                            SizedBox(height: 8),
+                            Text('1. Browse and enroll in classes'),
+                            Text('2. Use enrollment code to join'),
+                            Text('3. Start broadcasting for attendance'),
+                            Text('4. View your enrolled classes'),
+                            SizedBox(height: 16),
+                            Text(
+                              'Need help?',
+                              style: TextStyle(fontWeight: FontWeight.bold),
+                            ),
+                            SizedBox(height: 8),
+                            Text('Contact support at:'),
+                            Text('support@presenceplus.com'),
+                          ],
                         ),
-                        SizedBox(height: 8),
-                        Text('1. Browse and enroll in classes'),
-                        Text('2. Use enrollment code to join'),
-                        Text('3. Start broadcasting for attendance'),
-                        Text('4. View your enrolled classes'),
-                        SizedBox(height: 16),
-                        Text(
-                          'Need help?',
-                          style: TextStyle(fontWeight: FontWeight.bold),
+                      ),
+                      actions: [
+                        TextButton(
+                          onPressed: () => Navigator.pop(context),
+                          child: const Text('Close'),
                         ),
-                        SizedBox(height: 8),
-                        Text('Contact support at:'),
-                        Text('support@presenceplus.com'),
                       ],
                     ),
-                  ),
-                  actions: [
-                    TextButton(
-                      onPressed: () => Navigator.pop(context),
-                      child: const Text('Close'),
-                    ),
-                  ],
-                ),
               );
             },
           ),
@@ -270,46 +269,44 @@ class _StudentDashboardScreenState extends State<StudentDashboardScreen> {
               Navigator.pop(context);
               showDialog(
                 context: context,
-                builder: (context) => AlertDialog(
-                  title: const Text('About Presence+'),
-                  content: const Column(
-                    mainAxisSize: MainAxisSize.min,
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        'Presence+',
-                        style: TextStyle(
-                          fontSize: 20,
-                          fontWeight: FontWeight.bold,
+                builder:
+                    (context) => AlertDialog(
+                      title: const Text('About Presence+'),
+                      content: const Column(
+                        mainAxisSize: MainAxisSize.min,
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            'Presence+',
+                            style: TextStyle(
+                              fontSize: 20,
+                              fontWeight: FontWeight.bold,
+                            ),
+                          ),
+                          SizedBox(height: 8),
+                          Text('Version 2.0.1'),
+                          SizedBox(height: 16),
+                          Text(
+                            'Smart Bluetooth Attendance Tracker for Universities',
+                          ),
+                          SizedBox(height: 16),
+                          Text('© 2026 Presence+. All rights reserved.'),
+                        ],
+                      ),
+                      actions: [
+                        TextButton(
+                          onPressed: () => Navigator.pop(context),
+                          child: const Text('Close'),
                         ),
-                      ),
-                      SizedBox(height: 8),
-                      Text('Version 2.0.1'),
-                      SizedBox(height: 16),
-                      Text(
-                        'Smart Bluetooth Attendance Tracker for Universities',
-                      ),
-                      SizedBox(height: 16),
-                      Text('© 2026 Presence+. All rights reserved.'),
-                    ],
-                  ),
-                  actions: [
-                    TextButton(
-                      onPressed: () => Navigator.pop(context),
-                      child: const Text('Close'),
+                      ],
                     ),
-                  ],
-                ),
               );
             },
           ),
           const Divider(),
           ListTile(
             leading: const Icon(Icons.logout, color: Colors.red),
-            title: const Text(
-              'Logout',
-              style: TextStyle(color: Colors.red),
-            ),
+            title: const Text('Logout', style: TextStyle(color: Colors.red)),
             onTap: () {
               Navigator.pop(context);
               _logout();
@@ -355,10 +352,7 @@ class _StudentDashboardScreenState extends State<StudentDashboardScreen> {
                     children: [
                       const Text(
                         'Welcome back!',
-                        style: TextStyle(
-                          color: Colors.white70,
-                          fontSize: 14,
-                        ),
+                        style: TextStyle(color: Colors.white70, fontSize: 14),
                       ),
                       const SizedBox(height: 4),
                       Text(
@@ -402,7 +396,11 @@ class _StudentDashboardScreenState extends State<StudentDashboardScreen> {
                             color: Colors.blue[100],
                             borderRadius: BorderRadius.circular(12),
                           ),
-                          child: Icon(Icons.class_, color: Colors.blue[700], size: 32),
+                          child: Icon(
+                            Icons.class_,
+                            color: Colors.blue[700],
+                            size: 32,
+                          ),
                         ),
                         const SizedBox(width: 16),
                         Expanded(
@@ -418,7 +416,9 @@ class _StudentDashboardScreenState extends State<StudentDashboardScreen> {
                                 ),
                               ),
                               Text(
-                                _classCount == 1 ? 'Enrolled Class' : 'Enrolled Classes',
+                                _classCount == 1
+                                    ? 'Enrolled Class'
+                                    : 'Enrolled Classes',
                                 style: TextStyle(
                                   fontSize: 14,
                                   color: Colors.grey[600],
@@ -436,10 +436,7 @@ class _StudentDashboardScreenState extends State<StudentDashboardScreen> {
                 // Quick Actions
                 const Text(
                   'Quick Actions',
-                  style: TextStyle(
-                    fontSize: 18,
-                    fontWeight: FontWeight.bold,
-                  ),
+                  style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
                 ),
                 const SizedBox(height: 12),
 
@@ -451,7 +448,9 @@ class _StudentDashboardScreenState extends State<StudentDashboardScreen> {
                   onTap: () async {
                     await Navigator.push(
                       context,
-                      MaterialPageRoute(builder: (_) => const BrowseClassesScreen()),
+                      MaterialPageRoute(
+                        builder: (_) => const BrowseClassesScreen(),
+                      ),
                     );
                     _loadData();
                   },
@@ -467,7 +466,9 @@ class _StudentDashboardScreenState extends State<StudentDashboardScreen> {
                   onTap: () {
                     Navigator.push(
                       context,
-                      MaterialPageRoute(builder: (_) => const MyClassesScreen()),
+                      MaterialPageRoute(
+                        builder: (_) => const MyClassesScreen(),
+                      ),
                     );
                   },
                 ),
@@ -482,7 +483,9 @@ class _StudentDashboardScreenState extends State<StudentDashboardScreen> {
                   onTap: () {
                     Navigator.push(
                       context,
-                      MaterialPageRoute(builder: (_) => const MyClassesScreen()),
+                      MaterialPageRoute(
+                        builder: (_) => const MyClassesScreen(),
+                      ),
                     );
                   },
                 ),
@@ -560,10 +563,7 @@ class _StudentDashboardScreenState extends State<StudentDashboardScreen> {
                     const SizedBox(height: 4),
                     Text(
                       subtitle,
-                      style: TextStyle(
-                        fontSize: 13,
-                        color: Colors.grey[600],
-                      ),
+                      style: TextStyle(fontSize: 13, color: Colors.grey[600]),
                     ),
                   ],
                 ),
