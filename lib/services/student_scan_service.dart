@@ -70,7 +70,7 @@ class StudentScanService {
         for (ScanResult r in results) {
           final mData = r.advertisementData.manufacturerData;
           if (mData.isNotEmpty) {
-            print('📡 Manufacturer Data from ${r.device.remoteId}: $mData');
+            debugPrint('📡 Manufacturer Data from ${r.device.remoteId}: $mData');
           }
           
           if (mData.containsKey(0x1234)) {
