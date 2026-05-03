@@ -1,11 +1,12 @@
-import 'dart:typed_data';
 import 'package:universal_ble/universal_ble.dart';
 import 'package:flutter/services.dart';
 
 class UniversalBleService {
   static const int manufacturerId = 0xFFFF;
-  static const MethodChannel _advertiserChannel = MethodChannel('ble_advertiser');
-  
+  static const MethodChannel _advertiserChannel = MethodChannel(
+    'ble_advertiser',
+  );
+
   // Convert student ID to hash (4 bytes) for BLE advertising
   static Uint8List encodeStudentId(String studentId) {
     final hash = studentId.hashCode;
