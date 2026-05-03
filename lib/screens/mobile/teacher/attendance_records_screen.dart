@@ -111,7 +111,7 @@ class _AttendanceRecordsScreenState extends State<AttendanceRecordsScreen> {
                       Container(
                         width: 1,
                         height: 40,
-                        color: Colors.white.withOpacity(0.3),
+                        color: Colors.white.withValues(alpha: 0.3),
                       ),
                       _buildStatItem(
                         'Sessions',

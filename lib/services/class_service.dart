@@ -1,4 +1,5 @@
 import 'dart:math';
+import 'package:flutter/foundation.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import '../models/class_model.dart';
 import '../models/class_enrollment.dart';
@@ -40,9 +41,9 @@ class ClassService {
       isUnique = existing.docs.isEmpty;
     } while (!isUnique);
     
-    print('Creating class with ID: ${classDoc.id}');
-    print('Enrollment code: $enrollmentCode');
-    print('isEnrollmentOpen: true');
+    debugPrint('Creating class with ID: ${classDoc.id}');
+    debugPrint('Enrollment code: $enrollmentCode');
+    debugPrint('isEnrollmentOpen: true');
     
     final classData = {
       'id': classDoc.id,
@@ -59,14 +60,14 @@ class ClassService {
       'createdAt': DateTime.now().toIso8601String(),
     };
     
-    print('Class data to save: $classData');
+    debugPrint('Class data to save: $classData');
     
     await classDoc.set(classData);
     
     // Verify the data was saved
     final savedDoc = await classDoc.get();
-    print('Saved class data: ${savedDoc.data()}');
-    print('isEnrollmentOpen in saved doc: ${savedDoc.data()?['isEnrollmentOpen']}');
+    debugPrint('Saved class data: ${savedDoc.data()}');
+    debugPrint('isEnrollmentOpen in saved doc: ${savedDoc.data()?['isEnrollmentOpen']}');
     
     return classDoc.id;
   }
@@ -85,7 +86,7 @@ class ClassService {
           .toList();
     } catch (e) {
       // If composite index error, try without orderBy
-      print('Error with orderBy, trying without: $e');
+      debugPrint('Error with orderBy, trying without: $e');
       final snapshot = await _firestore
           .collection('classes')
           .where('teacherId', isEqualTo: teacherId)
@@ -103,40 +104,40 @@ class ClassService {
 
   /// Get all classes with open enrollment (for students)
   Future<List<ClassModel>> getOpenClasses() async {
-    print('Fetching open classes from Firestore...');
+    debugPrint('Fetching open classes from Firestore...');
     try {
-      print('Attempting query with orderBy...');
+      debugPrint('Attempting query with orderBy...');
       final snapshot = await _firestore
           .collection('classes')
           .where('isEnrollmentOpen', isEqualTo: true)
           .orderBy('createdAt', descending: true)
           .get();
 
-      print('Query successful! Found ${snapshot.docs.length} documents');
+      debugPrint('Query successful! Found ${snapshot.docs.length} documents');
       
       final classes = snapshot.docs
           .map((doc) {
-            print('Processing class document: ${doc.id}');
+            debugPrint('Processing class document: ${doc.id}');
             return ClassModel.fromMap(doc.data(), doc.id);
           })
           .toList();
       
-      print('Returning ${classes.length} open classes');
+      debugPrint('Returning ${classes.length} open classes');
       return classes;
     } catch (e) {
       // If composite index error, try without orderBy
-      print('Error with orderBy, trying without: $e');
+      debugPrint('Error with orderBy, trying without: $e');
       try {
         final snapshot = await _firestore
             .collection('classes')
             .where('isEnrollmentOpen', isEqualTo: true)
             .get();
 
-        print('Query without orderBy successful! Found ${snapshot.docs.length} documents');
+        debugPrint('Query without orderBy successful! Found ${snapshot.docs.length} documents');
 
         final classes = snapshot.docs
             .map((doc) {
-              print('Processing class document: ${doc.id}');
+              debugPrint('Processing class document: ${doc.id}');
               return ClassModel.fromMap(doc.data(), doc.id);
             })
             .toList();
@@ -144,36 +145,36 @@ class ClassService {
         // Sort in memory
         classes.sort((a, b) => b.createdAt.compareTo(a.createdAt));
         
-        print('Returning ${classes.length} open classes (sorted in memory)');
+        debugPrint('Returning ${classes.length} open classes (sorted in memory)');
         return classes;
       } catch (e2) {
-        print('Error even without orderBy: $e2');
+        debugPrint('Error even without orderBy: $e2');
         // Last resort: get ALL classes and filter in memory
         try {
-          print('Trying to get all classes and filter locally...');
+          debugPrint('Trying to get all classes and filter locally...');
           final snapshot = await _firestore.collection('classes').get();
-          print('Got ${snapshot.docs.length} total classes from Firestore');
+          debugPrint('Got ${snapshot.docs.length} total classes from Firestore');
           
           // Debug: Print all classes and their isEnrollmentOpen status
           for (var doc in snapshot.docs) {
             final data = doc.data();
-            print('Class ${doc.id}: ${data['className']} - isEnrollmentOpen: ${data['isEnrollmentOpen']} (type: ${data['isEnrollmentOpen'].runtimeType})');
+            debugPrint('Class ${doc.id}: ${data['className']} - isEnrollmentOpen: ${data['isEnrollmentOpen']} (type: ${data['isEnrollmentOpen'].runtimeType})');
           }
           
           final classes = snapshot.docs
               .map((doc) => ClassModel.fromMap(doc.data(), doc.id))
               .where((cls) {
-                print('Filtering class ${cls.className}: isEnrollmentOpen=${cls.isEnrollmentOpen}');
+                debugPrint('Filtering class ${cls.className}: isEnrollmentOpen=${cls.isEnrollmentOpen}');
                 return cls.isEnrollmentOpen;
               })
               .toList();
           
           classes.sort((a, b) => b.createdAt.compareTo(a.createdAt));
           
-          print('Filtered to ${classes.length} open classes');
+          debugPrint('Filtered to ${classes.length} open classes');
           return classes;
         } catch (e3) {
-          print('Fatal error getting classes: $e3');
+          debugPrint('Fatal error getting classes: $e3');
           rethrow;
         }
       }
@@ -224,7 +225,7 @@ class ClassService {
     required String studentEmail,
     required String rollNumber,
   }) async {
-    print('Enrolling student: $studentName ($rollNumber) in class: $classId');
+    debugPrint('Enrolling student: $studentName ($rollNumber) in class: $classId');
     
     // Check if already enrolled
     final existing = await _firestore
@@ -234,22 +235,22 @@ class ClassService {
         .get();
 
     if (existing.docs.isNotEmpty) {
-      print('Student already enrolled');
+      debugPrint('Student already enrolled');
       throw Exception('Student already enrolled in this class');
     }
 
     // Check class capacity
     final classDoc = await getClass(classId);
     if (classDoc == null) {
-      print('Class not found');
+      debugPrint('Class not found');
       throw Exception('Class not found');
     }
 
     final enrollmentCount = await getEnrollmentCount(classId);
-    print('Current enrollment: $enrollmentCount / ${classDoc.maxStudents}');
+    debugPrint('Current enrollment: $enrollmentCount / ${classDoc.maxStudents}');
     
     if (enrollmentCount >= classDoc.maxStudents) {
-      print('Class is full');
+      debugPrint('Class is full');
       throw Exception('Class is full');
     }
 
@@ -269,7 +270,7 @@ class ClassService {
     );
 
     await enrollmentDoc.set(enrollment.toMap());
-    print('Enrollment created successfully: ${enrollmentDoc.id}');
+    debugPrint('Enrollment created successfully: ${enrollmentDoc.id}');
     return enrollmentDoc.id;
   }
 
@@ -286,7 +287,7 @@ class ClassService {
 
   /// Get enrolled students for a class
   Future<List<StudentProfile>> getEnrolledStudents(String classId) async {
-    print('Getting enrolled students for class: $classId');
+    debugPrint('Getting enrolled students for class: $classId');
     
     final enrollments = await _firestore
         .collection('enrollments')
@@ -294,26 +295,26 @@ class ClassService {
         .where('status', isEqualTo: 'approved')
         .get();
 
-    print('Found ${enrollments.docs.length} enrollments');
+    debugPrint('Found ${enrollments.docs.length} enrollments');
 
     List<StudentProfile> students = [];
     
     for (var enrollment in enrollments.docs) {
       final studentId = enrollment.data()['studentId'];
-      print('Loading student: $studentId');
+      debugPrint('Loading student: $studentId');
       
       final studentDoc = await _firestore.collection('students').doc(studentId).get();
       
       if (studentDoc.exists) {
         final student = StudentProfile.fromMap(studentDoc.data()!);
         students.add(student);
-        print('Loaded student: ${student.name} (${student.rollNumber})');
+        debugPrint('Loaded student: ${student.name} (${student.rollNumber})');
       } else {
-        print('Student document not found: $studentId');
+        debugPrint('Student document not found: $studentId');
       }
     }
 
-    print('Total students loaded: ${students.length}');
+    debugPrint('Total students loaded: ${students.length}');
     return students;
   }
 
@@ -372,7 +373,7 @@ class ClassService {
     required String studentEmail,
     required String rollNumber,
   }) async {
-    print('Enrolling with code: $enrollmentCode');
+    debugPrint('Enrolling with code: $enrollmentCode');
     
     // Find class by enrollment code
     final classSnapshot = await _firestore
@@ -381,16 +382,16 @@ class ClassService {
         .get();
 
     if (classSnapshot.docs.isEmpty) {
-      print('No class found with code: $enrollmentCode');
+      debugPrint('No class found with code: $enrollmentCode');
       throw Exception('Invalid enrollment code');
     }
 
     final classDoc = classSnapshot.docs.first;
     final classModel = ClassModel.fromMap(classDoc.data(), classDoc.id);
-    print('Found class: ${classModel.className} (${classModel.id})');
+    debugPrint('Found class: ${classModel.className} (${classModel.id})');
 
     if (!classModel.isEnrollmentOpen) {
-      print('Enrollment is closed for this class');
+      debugPrint('Enrollment is closed for this class');
       throw Exception('Enrollment is closed for this class');
     }
 
@@ -402,12 +403,12 @@ class ClassService {
         .get();
 
     if (existing.docs.isNotEmpty) {
-      print('Student already enrolled');
+      debugPrint('Student already enrolled');
       throw Exception('You are already enrolled in this class');
     }
 
     // Enroll student
-    print('Enrolling student in class...');
+    debugPrint('Enrolling student in class...');
     return await enrollStudent(
       classId: classModel.id,
       studentId: studentId,
@@ -432,10 +433,10 @@ class ClassService {
   /// Fix existing classes that don't have isEnrollmentOpen field
   /// This is a one-time utility method to update old classes
   Future<void> fixExistingClasses() async {
-    print('Fixing existing classes...');
+    debugPrint('Fixing existing classes...');
     try {
       final snapshot = await _firestore.collection('classes').get();
-      print('Found ${snapshot.docs.length} classes to check');
+      debugPrint('Found ${snapshot.docs.length} classes to check');
       
       int fixed = 0;
       for (var doc in snapshot.docs) {
@@ -443,17 +444,17 @@ class ClassService {
         
         // Check if isEnrollmentOpen field exists
         if (!data.containsKey('isEnrollmentOpen')) {
-          print('Fixing class ${doc.id}: ${data['className']} - adding isEnrollmentOpen field');
+          debugPrint('Fixing class ${doc.id}: ${data['className']} - adding isEnrollmentOpen field');
           await doc.reference.update({'isEnrollmentOpen': true});
           fixed++;
         } else {
-          print('Class ${doc.id}: ${data['className']} - isEnrollmentOpen already exists: ${data['isEnrollmentOpen']}');
+          debugPrint('Class ${doc.id}: ${data['className']} - isEnrollmentOpen already exists: ${data['isEnrollmentOpen']}');
         }
       }
       
-      print('Fixed $fixed classes');
+      debugPrint('Fixed $fixed classes');
     } catch (e) {
-      print('Error fixing classes: $e');
+      debugPrint('Error fixing classes: $e');
     }
   }
 }

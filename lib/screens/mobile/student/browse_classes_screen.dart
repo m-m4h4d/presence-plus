@@ -39,19 +39,19 @@ class _BrowseClassesScreenState extends State<BrowseClassesScreen> {
     try {
       final user = FirebaseAuth.instance.currentUser;
       if (user != null) {
-        print('Loading classes for student: ${user.uid}');
+        debugPrint('Loading classes for student: ${user.uid}');
         
         // Get open classes
         final openClasses = await _classService.getOpenClasses();
-        print('Found ${openClasses.length} open classes');
+        debugPrint('Found ${openClasses.length} open classes');
         for (var cls in openClasses) {
-          print('Open class: ${cls.className} (${cls.id}) - Enrollment: ${cls.isEnrollmentOpen}');
+          debugPrint('Open class: ${cls.className} (${cls.id}) - Enrollment: ${cls.isEnrollmentOpen}');
         }
         
         // Get student's enrolled classes
         final enrolledClasses = await _classService.getStudentClasses(user.uid);
         final enrolledIds = enrolledClasses.map((c) => c.id).toSet();
-        print('Student enrolled in ${enrolledIds.length} classes');
+        debugPrint('Student enrolled in ${enrolledIds.length} classes');
 
         setState(() {
           _openClasses = openClasses;
@@ -59,12 +59,12 @@ class _BrowseClassesScreenState extends State<BrowseClassesScreen> {
           _isLoading = false;
         });
       } else {
-        print('No user logged in');
+        debugPrint('No user logged in');
         setState(() => _isLoading = false);
       }
     } catch (e, stackTrace) {
-      print('Error loading classes: $e');
-      print('Stack trace: $stackTrace');
+      debugPrint('Error loading classes: $e');
+      debugPrint('Stack trace: $stackTrace');
       setState(() => _isLoading = false);
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
@@ -92,14 +92,14 @@ class _BrowseClassesScreenState extends State<BrowseClassesScreen> {
       final user = FirebaseAuth.instance.currentUser;
       if (user == null) throw Exception('User not logged in');
 
-      print('Enrolling with code: $code for user: ${user.uid}');
+      debugPrint('Enrolling with code: $code for user: ${user.uid}');
 
       // Get student profile
       final studentDoc = await _firestore.collection('students').doc(user.uid).get();
       if (!studentDoc.exists) throw Exception('Student profile not found');
 
       final student = StudentProfile.fromMap(studentDoc.data()!);
-      print('Student profile: ${student.name} (${student.rollNumber})');
+      debugPrint('Student profile: ${student.name} (${student.rollNumber})');
 
       await _classService.enrollWithCode(
         enrollmentCode: code,
@@ -109,7 +109,7 @@ class _BrowseClassesScreenState extends State<BrowseClassesScreen> {
         rollNumber: student.rollNumber,
       );
 
-      print('Successfully enrolled in class');
+      debugPrint('Successfully enrolled in class');
 
       if (mounted) {
         _codeController.clear();
@@ -123,8 +123,8 @@ class _BrowseClassesScreenState extends State<BrowseClassesScreen> {
         _loadClasses();
       }
     } catch (e, stackTrace) {
-      print('Error enrolling: $e');
-      print('Stack trace: $stackTrace');
+      debugPrint('Error enrolling: $e');
+      debugPrint('Stack trace: $stackTrace');
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
@@ -298,22 +298,22 @@ class _BrowseClassesScreenState extends State<BrowseClassesScreen> {
   }
 
   Future<void> _diagnoseFirestore() async {
-    print('=== FIRESTORE DIAGNOSTIC ===');
+    debugPrint('=== FIRESTORE DIAGNOSTIC ===');
     try {
       // Check all classes without any filter
       final allClassesSnapshot = await _firestore.collection('classes').get();
-      print('Total classes in Firestore: ${allClassesSnapshot.docs.length}');
+      debugPrint('Total classes in Firestore: ${allClassesSnapshot.docs.length}');
       
       for (var doc in allClassesSnapshot.docs) {
         final data = doc.data();
-        print('---');
-        print('Class ID: ${doc.id}');
-        print('Class Name: ${data['className']}');
-        print('Course Code: ${data['courseCode']}');
-        print('Enrollment Code: ${data['enrollmentCode']}');
-        print('isEnrollmentOpen: ${data['isEnrollmentOpen']} (type: ${data['isEnrollmentOpen'].runtimeType})');
-        print('teacherId: ${data['teacherId']}');
-        print('createdAt: ${data['createdAt']}');
+        debugPrint('---');
+        debugPrint('Class ID: ${doc.id}');
+        debugPrint('Class Name: ${data['className']}');
+        debugPrint('Course Code: ${data['courseCode']}');
+        debugPrint('Enrollment Code: ${data['enrollmentCode']}');
+        debugPrint('isEnrollmentOpen: ${data['isEnrollmentOpen']} (type: ${data['isEnrollmentOpen'].runtimeType})');
+        debugPrint('teacherId: ${data['teacherId']}');
+        debugPrint('createdAt: ${data['createdAt']}');
       }
       
       // Check classes with isEnrollmentOpen = true
@@ -321,16 +321,16 @@ class _BrowseClassesScreenState extends State<BrowseClassesScreen> {
           .collection('classes')
           .where('isEnrollmentOpen', isEqualTo: true)
           .get();
-      print('---');
-      print('Classes with isEnrollmentOpen==true: ${openClassesSnapshot.docs.length}');
+      debugPrint('---');
+      debugPrint('Classes with isEnrollmentOpen==true: ${openClassesSnapshot.docs.length}');
       
       // Check current user
       final user = FirebaseAuth.instance.currentUser;
-      print('---');
-      print('Current user ID: ${user?.uid}');
-      print('Current user email: ${user?.email}');
+      debugPrint('---');
+      debugPrint('Current user ID: ${user?.uid}');
+      debugPrint('Current user email: ${user?.email}');
       
-      print('=== END DIAGNOSTIC ===');
+      debugPrint('=== END DIAGNOSTIC ===');
       
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
@@ -342,8 +342,8 @@ class _BrowseClassesScreenState extends State<BrowseClassesScreen> {
         );
       }
     } catch (e, stackTrace) {
-      print('Diagnostic error: $e');
-      print('Stack trace: $stackTrace');
+      debugPrint('Diagnostic error: $e');
+      debugPrint('Stack trace: $stackTrace');
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
@@ -374,17 +374,21 @@ class _BrowseClassesScreenState extends State<BrowseClassesScreen> {
           IconButton(
             icon: const Icon(Icons.build),
             onPressed: () async {
-              ScaffoldMessenger.of(context).showSnackBar(
+              final messenger = ScaffoldMessenger.of(context);
+              messenger.showSnackBar(
                 const SnackBar(content: Text('Fixing existing classes...')),
               );
               await _classService.fixExistingClasses();
-              ScaffoldMessenger.of(context).showSnackBar(
+              
+              messenger.showSnackBar(
                 const SnackBar(
                   content: Text('Classes fixed! Refreshing...'),
                   backgroundColor: Colors.green,
                 ),
               );
-              _loadClasses();
+              if (mounted) {
+                _loadClasses();
+              }
             },
             tooltip: 'Fix existing classes',
           ),

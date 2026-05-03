@@ -45,21 +45,21 @@ class _TakeAttendanceScreenState extends State<TakeAttendanceScreen> {
   Future<void> _loadStudentsAndCreateSession() async {
     setState(() => _isLoading = true);
     try {
-      print('=== LOADING STUDENTS FOR ATTENDANCE ===');
-      print('Class ID: ${widget.classModel.id}');
-      print('Class Name: ${widget.classModel.className}');
+      debugPrint('=== LOADING STUDENTS FOR ATTENDANCE ===');
+      debugPrint('Class ID: ${widget.classModel.id}');
+      debugPrint('Class Name: ${widget.classModel.className}');
 
       final students = await ClassService().getEnrolledStudents(
         widget.classModel.id,
       );
-      print('Found ${students.length} enrolled students');
+      debugPrint('Found ${students.length} enrolled students');
 
       for (var student in students) {
-        print('Student: ${student.name} (${student.rollNumber})');
+        debugPrint('Student: ${student.name} (${student.rollNumber})');
       }
 
       if (students.isEmpty) {
-        print('❌ No students enrolled in this class');
+        debugPrint('❌ No students enrolled in this class');
         if (mounted) {
           ScaffoldMessenger.of(context).showSnackBar(
             const SnackBar(content: Text('No students enrolled in this class')),
@@ -69,7 +69,7 @@ class _TakeAttendanceScreenState extends State<TakeAttendanceScreen> {
         return;
       }
 
-      print('Creating attendance session...');
+      debugPrint('Creating attendance session...');
       // Create attendance session
       final sessionData = await AttendanceService().createSession(
         classId: widget.classModel.id,
@@ -81,9 +81,9 @@ class _TakeAttendanceScreenState extends State<TakeAttendanceScreen> {
       );
       final sessionId = sessionData['id'];
       final sessionUuid = sessionData['sessionUuid'];
-      print('Session created: $sessionId with UUID: $sessionUuid');
+      debugPrint('Session created: $sessionId with UUID: $sessionUuid');
 
-      print('Loading initial attendance records...');
+      debugPrint('Loading initial attendance records...');
       final records = await AttendanceService().getSessionRecords(sessionId);
 
       setState(() {
@@ -97,12 +97,12 @@ class _TakeAttendanceScreenState extends State<TakeAttendanceScreen> {
       // Start listening to live updates
       _startListeningToAttendance();
 
-      print('✅ Take Attendance screen ready');
-      print('Students: ${_students.length}');
-      print('Records: ${_attendanceRecords.length}');
+      debugPrint('✅ Take Attendance screen ready');
+      debugPrint('Students: ${_students.length}');
+      debugPrint('Records: ${_attendanceRecords.length}');
     } catch (e, stackTrace) {
-      print('❌ Error loading students: $e');
-      print('Stack trace: $stackTrace');
+      debugPrint('❌ Error loading students: $e');
+      debugPrint('Stack trace: $stackTrace');
       setState(() => _isLoading = false);
       if (mounted) {
         ScaffoldMessenger.of(
@@ -253,6 +253,7 @@ class _TakeAttendanceScreenState extends State<TakeAttendanceScreen> {
 
     await _stopBroadcastingSession();
 
+    if (!mounted) return;
     final confirm = await showDialog<bool>(
       context: context,
       builder:
