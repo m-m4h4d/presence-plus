@@ -61,16 +61,35 @@ class StudentScanService {
         await FlutterBluePlus.stopScan();
       }
 
-      final targetUuid = Guid(sessionUuid);
+      final String shortId = sessionUuid.replaceAll('-', '').substring(0, 16);
+      final List<int> targetBytes = shortId.codeUnits;
 
       // Listen to scan results
       _scanSubscription = FlutterBluePlus.scanResults.listen((results) {
         for (ScanResult r in results) {
-          if (r.advertisementData.serviceUuids.contains(targetUuid)) {
-            print('✅ StudentScan: Found Teacher Session!');
-            stopScanning();
-            onFound();
-            break;
+          final mData = r.advertisementData.manufacturerData;
+          if (mData.isNotEmpty) {
+            print('📡 Manufacturer Data from ${r.device.remoteId}: $mData');
+          }
+          
+          if (mData.containsKey(0x1234)) {
+            final List<int> bytes = mData[0x1234]!;
+            if (bytes.length >= 16) {
+              bool match = true;
+              for (int i = 0; i < 16; i++) {
+                if (bytes[i] != targetBytes[i]) {
+                  match = false;
+                  break;
+                }
+              }
+              
+              if (match) {
+                print('✅ StudentScan: Found Teacher Session via Manufacturer Data!');
+                stopScanning();
+                onFound();
+                break;
+              }
+            }
           }
         }
       });

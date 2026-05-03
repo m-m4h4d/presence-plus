@@ -2,6 +2,7 @@ import 'dart:io';
 import 'package:flutter_ble_peripheral/flutter_ble_peripheral.dart';
 import 'package:flutter_blue_plus/flutter_blue_plus.dart';
 import 'package:permission_handler/permission_handler.dart';
+import 'dart:typed_data';
 
 class TeacherBroadcastService {
   final FlutterBlePeripheral _peripheral = FlutterBlePeripheral();
@@ -57,8 +58,10 @@ class TeacherBroadcastService {
       } catch (_) {}
       await Future.delayed(const Duration(milliseconds: 500));
 
+      final String shortId = sessionUuid.replaceAll('-', '').substring(0, 16);
       final advertiseData = AdvertiseData(
-        serviceUuid: sessionUuid,
+        manufacturerId: 0x1234,
+        manufacturerData: Uint8List.fromList(shortId.codeUnits),
         includeDeviceName: false,
       );
 
