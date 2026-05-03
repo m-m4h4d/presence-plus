@@ -17,11 +17,11 @@ class _AddStudentsScreenState extends State<AddStudentsScreen> {
   final ClassService _classService = ClassService();
   final FirebaseFirestore _firestore = FirebaseFirestore.instance;
   final TextEditingController _searchController = TextEditingController();
-  
+
   List<StudentProfile> _allStudents = [];
   List<StudentProfile> _filteredStudents = [];
   Set<String> _enrolledStudentIds = {};
-  Set<String> _selectedStudentIds = {};
+  final Set<String> _selectedStudentIds = {};
   bool _isLoading = true;
   bool _isAdding = false;
 
@@ -42,26 +42,30 @@ class _AddStudentsScreenState extends State<AddStudentsScreen> {
     try {
       // Get all students
       final studentsSnapshot = await _firestore.collection('students').get();
-      final allStudents = studentsSnapshot.docs
-          .map((doc) => StudentProfile.fromMap(doc.data()))
-          .toList();
+      final allStudents =
+          studentsSnapshot.docs
+              .map((doc) => StudentProfile.fromMap(doc.data()))
+              .toList();
 
       // Get enrolled students
-      final enrolledStudents = await _classService.getEnrolledStudents(widget.classModel.id);
+      final enrolledStudents = await _classService.getEnrolledStudents(
+        widget.classModel.id,
+      );
       final enrolledIds = enrolledStudents.map((s) => s.userId).toSet();
 
       setState(() {
         _allStudents = allStudents;
-        _filteredStudents = allStudents.where((s) => !enrolledIds.contains(s.userId)).toList();
+        _filteredStudents =
+            allStudents.where((s) => !enrolledIds.contains(s.userId)).toList();
         _enrolledStudentIds = enrolledIds;
         _isLoading = false;
       });
     } catch (e) {
       setState(() => _isLoading = false);
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('Error: $e')),
-        );
+        ScaffoldMessenger.of(
+          context,
+        ).showSnackBar(SnackBar(content: Text('Error: $e')));
       }
     }
   }
@@ -69,17 +73,23 @@ class _AddStudentsScreenState extends State<AddStudentsScreen> {
   void _filterStudents(String query) {
     setState(() {
       if (query.isEmpty) {
-        _filteredStudents = _allStudents
-            .where((s) => !_enrolledStudentIds.contains(s.userId))
-            .toList();
+        _filteredStudents =
+            _allStudents
+                .where((s) => !_enrolledStudentIds.contains(s.userId))
+                .toList();
       } else {
-        _filteredStudents = _allStudents
-            .where((s) =>
-                !_enrolledStudentIds.contains(s.userId) &&
-                (s.name.toLowerCase().contains(query.toLowerCase()) ||
-                    s.rollNumber.toLowerCase().contains(query.toLowerCase()) ||
-                    s.email.toLowerCase().contains(query.toLowerCase())))
-            .toList();
+        _filteredStudents =
+            _allStudents
+                .where(
+                  (s) =>
+                      !_enrolledStudentIds.contains(s.userId) &&
+                      (s.name.toLowerCase().contains(query.toLowerCase()) ||
+                          s.rollNumber.toLowerCase().contains(
+                            query.toLowerCase(),
+                          ) ||
+                          s.email.toLowerCase().contains(query.toLowerCase())),
+                )
+                .toList();
       }
     });
   }
@@ -116,7 +126,9 @@ class _AddStudentsScreenState extends State<AddStudentsScreen> {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
-            content: Text('Added $successCount student(s)${failCount > 0 ? ', $failCount failed' : ''}'),
+            content: Text(
+              'Added $successCount student(s)${failCount > 0 ? ', $failCount failed' : ''}',
+            ),
             backgroundColor: failCount > 0 ? Colors.orange : Colors.green,
           ),
         );
@@ -125,9 +137,9 @@ class _AddStudentsScreenState extends State<AddStudentsScreen> {
     } catch (e) {
       setState(() => _isAdding = false);
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('Error: $e')),
-        );
+        ScaffoldMessenger.of(
+          context,
+        ).showSnackBar(SnackBar(content: Text('Error: $e')));
       }
     }
   }
@@ -160,15 +172,16 @@ class _AddStudentsScreenState extends State<AddStudentsScreen> {
               decoration: InputDecoration(
                 hintText: 'Search by name, roll number, or email',
                 prefixIcon: const Icon(Icons.search),
-                suffixIcon: _searchController.text.isNotEmpty
-                    ? IconButton(
-                        icon: const Icon(Icons.clear),
-                        onPressed: () {
-                          _searchController.clear();
-                          _filterStudents('');
-                        },
-                      )
-                    : null,
+                suffixIcon:
+                    _searchController.text.isNotEmpty
+                        ? IconButton(
+                          icon: const Icon(Icons.clear),
+                          onPressed: () {
+                            _searchController.clear();
+                            _filterStudents('');
+                          },
+                        )
+                        : null,
                 border: OutlineInputBorder(
                   borderRadius: BorderRadius.circular(12),
                 ),
@@ -179,106 +192,128 @@ class _AddStudentsScreenState extends State<AddStudentsScreen> {
 
           // Students List
           Expanded(
-            child: _isLoading
-                ? const Center(child: CircularProgressIndicator())
-                : _filteredStudents.isEmpty
+            child:
+                _isLoading
+                    ? const Center(child: CircularProgressIndicator())
+                    : _filteredStudents.isEmpty
                     ? Center(
-                        child: Column(
-                          mainAxisAlignment: MainAxisAlignment.center,
-                          children: [
-                            Icon(Icons.person_search, size: 80, color: Colors.grey[400]),
-                            const SizedBox(height: 16),
-                            Text(
-                              _searchController.text.isEmpty
-                                  ? 'All students are already enrolled'
-                                  : 'No students found',
-                              style: TextStyle(fontSize: 16, color: Colors.grey[600]),
+                      child: Column(
+                        mainAxisAlignment: MainAxisAlignment.center,
+                        children: [
+                          Icon(
+                            Icons.person_search,
+                            size: 80,
+                            color: Colors.grey[400],
+                          ),
+                          const SizedBox(height: 16),
+                          Text(
+                            _searchController.text.isEmpty
+                                ? 'All students are already enrolled'
+                                : 'No students found',
+                            style: TextStyle(
+                              fontSize: 16,
+                              color: Colors.grey[600],
                             ),
-                          ],
-                        ),
-                      )
+                          ),
+                        ],
+                      ),
+                    )
                     : ListView.builder(
-                        padding: const EdgeInsets.symmetric(horizontal: 16),
-                        itemCount: _filteredStudents.length,
-                        itemBuilder: (context, index) {
-                          final student = _filteredStudents[index];
-                          final isSelected = _selectedStudentIds.contains(student.userId);
-                          
-                          return Card(
-                            margin: const EdgeInsets.only(bottom: 8),
-                            color: isSelected ? Colors.indigo[50] : null,
-                            child: CheckboxListTile(
-                              value: isSelected,
-                              onChanged: (value) {
-                                setState(() {
-                                  if (value == true) {
-                                    _selectedStudentIds.add(student.userId);
-                                  } else {
-                                    _selectedStudentIds.remove(student.userId);
-                                  }
-                                });
-                              },
-                              secondary: CircleAvatar(
-                                backgroundColor: isSelected ? Colors.indigo[600] : Colors.grey[300],
-                                child: Text(
-                                  student.name[0].toUpperCase(),
-                                  style: TextStyle(
-                                    color: isSelected ? Colors.white : Colors.grey[600],
-                                    fontWeight: FontWeight.bold,
-                                  ),
+                      padding: const EdgeInsets.symmetric(horizontal: 16),
+                      itemCount: _filteredStudents.length,
+                      itemBuilder: (context, index) {
+                        final student = _filteredStudents[index];
+                        final isSelected = _selectedStudentIds.contains(
+                          student.userId,
+                        );
+
+                        return Card(
+                          margin: const EdgeInsets.only(bottom: 8),
+                          color: isSelected ? Colors.indigo[50] : null,
+                          child: CheckboxListTile(
+                            value: isSelected,
+                            onChanged: (value) {
+                              setState(() {
+                                if (value == true) {
+                                  _selectedStudentIds.add(student.userId);
+                                } else {
+                                  _selectedStudentIds.remove(student.userId);
+                                }
+                              });
+                            },
+                            secondary: CircleAvatar(
+                              backgroundColor:
+                                  isSelected
+                                      ? Colors.indigo[600]
+                                      : Colors.grey[300],
+                              child: Text(
+                                student.name[0].toUpperCase(),
+                                style: TextStyle(
+                                  color:
+                                      isSelected
+                                          ? Colors.white
+                                          : Colors.grey[600],
+                                  fontWeight: FontWeight.bold,
                                 ),
                               ),
-                              title: Text(
-                                student.name,
-                                style: const TextStyle(fontWeight: FontWeight.w600),
-                              ),
-                              subtitle: Column(
-                                crossAxisAlignment: CrossAxisAlignment.start,
-                                children: [
-                                  Text('Roll No: ${student.rollNumber}'),
-                                  Text(
-                                    student.email,
-                                    style: const TextStyle(fontSize: 11),
-                                  ),
-                                ],
+                            ),
+                            title: Text(
+                              student.name,
+                              style: const TextStyle(
+                                fontWeight: FontWeight.w600,
                               ),
                             ),
-                          );
-                        },
-                      ),
+                            subtitle: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Text('Roll No: ${student.rollNumber}'),
+                                Text(
+                                  student.email,
+                                  style: const TextStyle(fontSize: 11),
+                                ),
+                              ],
+                            ),
+                          ),
+                        );
+                      },
+                    ),
           ),
         ],
       ),
-      bottomNavigationBar: _selectedStudentIds.isEmpty
-          ? null
-          : SafeArea(
-              child: Padding(
-                padding: const EdgeInsets.all(16),
-                child: ElevatedButton.icon(
-                  onPressed: _isAdding ? null : _addSelectedStudents,
-                  icon: _isAdding
-                      ? const SizedBox(
-                          width: 20,
-                          height: 20,
-                          child: CircularProgressIndicator(
-                            strokeWidth: 2,
-                            valueColor: AlwaysStoppedAnimation<Color>(Colors.white),
-                          ),
-                        )
-                      : const Icon(Icons.person_add),
-                  label: Text(
-                    _isAdding
-                        ? 'Adding...'
-                        : 'Add ${_selectedStudentIds.length} Student(s)',
-                  ),
-                  style: ElevatedButton.styleFrom(
-                    backgroundColor: Colors.indigo[600],
-                    foregroundColor: Colors.white,
-                    padding: const EdgeInsets.symmetric(vertical: 16),
+      bottomNavigationBar:
+          _selectedStudentIds.isEmpty
+              ? null
+              : SafeArea(
+                child: Padding(
+                  padding: const EdgeInsets.all(16),
+                  child: ElevatedButton.icon(
+                    onPressed: _isAdding ? null : _addSelectedStudents,
+                    icon:
+                        _isAdding
+                            ? const SizedBox(
+                              width: 20,
+                              height: 20,
+                              child: CircularProgressIndicator(
+                                strokeWidth: 2,
+                                valueColor: AlwaysStoppedAnimation<Color>(
+                                  Colors.white,
+                                ),
+                              ),
+                            )
+                            : const Icon(Icons.person_add),
+                    label: Text(
+                      _isAdding
+                          ? 'Adding...'
+                          : 'Add ${_selectedStudentIds.length} Student(s)',
+                    ),
+                    style: ElevatedButton.styleFrom(
+                      backgroundColor: Colors.indigo[600],
+                      foregroundColor: Colors.white,
+                      padding: const EdgeInsets.symmetric(vertical: 16),
+                    ),
                   ),
                 ),
               ),
-            ),
     );
   }
 }

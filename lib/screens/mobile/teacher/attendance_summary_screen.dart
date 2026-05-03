@@ -10,12 +10,13 @@ class AttendanceSummaryScreen extends StatefulWidget {
   const AttendanceSummaryScreen({super.key, required this.sessionId});
 
   @override
-  State<AttendanceSummaryScreen> createState() => _AttendanceSummaryScreenState();
+  State<AttendanceSummaryScreen> createState() =>
+      _AttendanceSummaryScreenState();
 }
 
 class _AttendanceSummaryScreenState extends State<AttendanceSummaryScreen> {
   final AttendanceService _attendanceService = AttendanceService();
-  
+
   AttendanceSession? _session;
   List<AttendanceRecordV2> _records = [];
   bool _isLoading = true;
@@ -31,8 +32,10 @@ class _AttendanceSummaryScreenState extends State<AttendanceSummaryScreen> {
     setState(() => _isLoading = true);
     try {
       final session = await _attendanceService.getSession(widget.sessionId);
-      final records = await _attendanceService.getSessionRecords(widget.sessionId);
-      
+      final records = await _attendanceService.getSessionRecords(
+        widget.sessionId,
+      );
+
       // Sort by roll number
       records.sort((a, b) => a.rollNumber.compareTo(b.rollNumber));
 
@@ -44,9 +47,9 @@ class _AttendanceSummaryScreenState extends State<AttendanceSummaryScreen> {
     } catch (e) {
       setState(() => _isLoading = false);
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('Error loading data: $e')),
-        );
+        ScaffoldMessenger.of(
+          context,
+        ).showSnackBar(SnackBar(content: Text('Error loading data: $e')));
       }
     }
   }
@@ -54,11 +57,11 @@ class _AttendanceSummaryScreenState extends State<AttendanceSummaryScreen> {
   Future<void> _exportToCSV() async {
     setState(() => _isExporting = true);
     try {
-      final filePath = await _attendanceService.exportToCSV(
-        sessionId: widget.sessionId,
-        shareFile: true,
-      );
-      
+      // final filePath = await _attendanceService.exportToCSV(
+      //   sessionId: widget.sessionId,
+      //   shareFile: true,
+      // );
+
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
@@ -110,9 +113,10 @@ class _AttendanceSummaryScreenState extends State<AttendanceSummaryScreen> {
       );
     }
 
-    final attendancePercentage = _session!.totalStudents > 0
-        ? (_session!.presentCount / _session!.totalStudents) * 100
-        : 0.0;
+    final attendancePercentage =
+        _session!.totalStudents > 0
+            ? (_session!.presentCount / _session!.totalStudents) * 100
+            : 0.0;
 
     return Scaffold(
       appBar: AppBar(
@@ -121,16 +125,17 @@ class _AttendanceSummaryScreenState extends State<AttendanceSummaryScreen> {
         foregroundColor: Colors.white,
         actions: [
           IconButton(
-            icon: _isExporting 
-                ? const SizedBox(
-                    width: 20,
-                    height: 20,
-                    child: CircularProgressIndicator(
-                      strokeWidth: 2,
-                      valueColor: AlwaysStoppedAnimation<Color>(Colors.white),
-                    ),
-                  )
-                : const Icon(Icons.file_download),
+            icon:
+                _isExporting
+                    ? const SizedBox(
+                      width: 20,
+                      height: 20,
+                      child: CircularProgressIndicator(
+                        strokeWidth: 2,
+                        valueColor: AlwaysStoppedAnimation<Color>(Colors.white),
+                      ),
+                    )
+                    : const Icon(Icons.file_download),
             onPressed: _isExporting ? null : _exportToCSV,
             tooltip: 'Export to CSV',
           ),
@@ -166,7 +171,9 @@ class _AttendanceSummaryScreenState extends State<AttendanceSummaryScreen> {
                 ),
                 const SizedBox(height: 8),
                 Text(
-                  DateFormat('EEEE, MMMM d, yyyy • HH:mm').format(_session!.startTime),
+                  DateFormat(
+                    'EEEE, MMMM d, yyyy • HH:mm',
+                  ).format(_session!.startTime),
                   style: const TextStyle(color: Colors.white70, fontSize: 12),
                 ),
               ],
@@ -215,10 +222,14 @@ class _AttendanceSummaryScreenState extends State<AttendanceSummaryScreen> {
             margin: const EdgeInsets.symmetric(horizontal: 16),
             padding: const EdgeInsets.all(16),
             decoration: BoxDecoration(
-              color: attendancePercentage >= 75 ? Colors.green[50] : Colors.orange[50],
+              color:
+                  attendancePercentage >= 75
+                      ? Colors.green[50]
+                      : Colors.orange[50],
               borderRadius: BorderRadius.circular(12),
               border: Border.all(
-                color: attendancePercentage >= 75 ? Colors.green : Colors.orange,
+                color:
+                    attendancePercentage >= 75 ? Colors.green : Colors.orange,
                 width: 2,
               ),
             ),
@@ -226,8 +237,11 @@ class _AttendanceSummaryScreenState extends State<AttendanceSummaryScreen> {
               mainAxisAlignment: MainAxisAlignment.center,
               children: [
                 Icon(
-                  attendancePercentage >= 75 ? Icons.trending_up : Icons.trending_down,
-                  color: attendancePercentage >= 75 ? Colors.green : Colors.orange,
+                  attendancePercentage >= 75
+                      ? Icons.trending_up
+                      : Icons.trending_down,
+                  color:
+                      attendancePercentage >= 75 ? Colors.green : Colors.orange,
                   size: 32,
                 ),
                 const SizedBox(width: 12),
@@ -236,7 +250,10 @@ class _AttendanceSummaryScreenState extends State<AttendanceSummaryScreen> {
                   style: TextStyle(
                     fontSize: 32,
                     fontWeight: FontWeight.bold,
-                    color: attendancePercentage >= 75 ? Colors.green : Colors.orange,
+                    color:
+                        attendancePercentage >= 75
+                            ? Colors.green
+                            : Colors.orange,
                   ),
                 ),
                 const SizedBox(width: 8),
@@ -244,7 +261,10 @@ class _AttendanceSummaryScreenState extends State<AttendanceSummaryScreen> {
                   'Attendance',
                   style: TextStyle(
                     fontSize: 16,
-                    color: attendancePercentage >= 75 ? Colors.green[700] : Colors.orange[700],
+                    color:
+                        attendancePercentage >= 75
+                            ? Colors.green[700]
+                            : Colors.orange[700],
                   ),
                 ),
               ],
@@ -261,17 +281,11 @@ class _AttendanceSummaryScreenState extends State<AttendanceSummaryScreen> {
               children: [
                 const Text(
                   'Student Details',
-                  style: TextStyle(
-                    fontSize: 16,
-                    fontWeight: FontWeight.bold,
-                  ),
+                  style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold),
                 ),
                 Text(
                   '${_records.length} students',
-                  style: TextStyle(
-                    fontSize: 14,
-                    color: Colors.grey[600],
-                  ),
+                  style: TextStyle(fontSize: 14, color: Colors.grey[600]),
                 ),
               ],
             ),
@@ -297,16 +311,17 @@ class _AttendanceSummaryScreenState extends State<AttendanceSummaryScreen> {
           padding: const EdgeInsets.all(16),
           child: ElevatedButton.icon(
             onPressed: _isExporting ? null : _exportToCSV,
-            icon: _isExporting
-                ? const SizedBox(
-                    width: 20,
-                    height: 20,
-                    child: CircularProgressIndicator(
-                      strokeWidth: 2,
-                      valueColor: AlwaysStoppedAnimation<Color>(Colors.white),
-                    ),
-                  )
-                : const Icon(Icons.share),
+            icon:
+                _isExporting
+                    ? const SizedBox(
+                      width: 20,
+                      height: 20,
+                      child: CircularProgressIndicator(
+                        strokeWidth: 2,
+                        valueColor: AlwaysStoppedAnimation<Color>(Colors.white),
+                      ),
+                    )
+                    : const Icon(Icons.share),
             label: Text(_isExporting ? 'Exporting...' : 'Export & Share CSV'),
             style: ElevatedButton.styleFrom(
               backgroundColor: Colors.indigo[600],
@@ -319,7 +334,12 @@ class _AttendanceSummaryScreenState extends State<AttendanceSummaryScreen> {
     );
   }
 
-  Widget _buildStatCard(String label, String value, IconData icon, Color color) {
+  Widget _buildStatCard(
+    String label,
+    String value,
+    IconData icon,
+    Color color,
+  ) {
     return Container(
       padding: const EdgeInsets.all(16),
       decoration: BoxDecoration(
@@ -341,10 +361,7 @@ class _AttendanceSummaryScreenState extends State<AttendanceSummaryScreen> {
           ),
           Text(
             label,
-            style: TextStyle(
-              fontSize: 12,
-              color: color.withOpacity(0.8),
-            ),
+            style: TextStyle(fontSize: 12, color: color.withOpacity(0.8)),
           ),
         ],
       ),

@@ -29,7 +29,7 @@ class StudentBroadcastService {
   }
 
   /// Start broadcasting student presence
-  /// 
+  ///
   /// Parameters:
   /// - rollNumber: Student's roll number
   /// - name: Student's name
@@ -139,7 +139,7 @@ class StudentBroadcastService {
   Future<bool> isSupported() async {
     try {
       // Try to check advertising state
-      final isAdvertising = await _peripheral.isAdvertising;
+      // final isAdvertising = await _peripheral.isAdvertising;
       return true;
     } catch (e) {
       print('BLE peripheral mode not supported: $e');

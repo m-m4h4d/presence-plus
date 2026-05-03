@@ -50,6 +50,7 @@ dependencies:
   image_picker: ^1.0.7
   provider: ^6.1.5+1
   shared_preferences: ^2.5.5
+  universal_ble: ^1.2.0
 
 dev_dependencies:
   flutter_test:

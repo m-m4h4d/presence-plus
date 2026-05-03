@@ -1,9 +1,7 @@
 import 'package:flutter/material.dart';
-import 'package:intl/intl.dart';
 import '../../../models/class_model.dart';
 import '../../../models/student_profile.dart';
 import '../../../services/class_service.dart';
-import '../../../services/attendance_service.dart';
 import '../../../widgets/teacher_drawer.dart';
 import 'take_attendance_screen.dart';
 import 'add_students_screen.dart';
@@ -34,14 +32,18 @@ class _ClassDetailsScreenState extends State<ClassDetailsScreen> {
     setState(() => _isLoading = true);
     try {
       print('Loading students for class: ${widget.classModel.id}');
-      final students = await _classService.getEnrolledStudents(widget.classModel.id);
-      final count = await _classService.getEnrollmentCount(widget.classModel.id);
-      
+      final students = await _classService.getEnrolledStudents(
+        widget.classModel.id,
+      );
+      final count = await _classService.getEnrollmentCount(
+        widget.classModel.id,
+      );
+
       print('Loaded ${students.length} students, enrollment count: $count');
       for (var student in students) {
         print('Student: ${student.name} (${student.rollNumber})');
       }
-      
+
       setState(() {
         _students = students;
         _enrollmentCount = count;
@@ -69,7 +71,7 @@ class _ClassDetailsScreenState extends State<ClassDetailsScreen> {
         widget.classModel.id,
         !widget.classModel.isEnrollmentOpen,
       );
-      
+
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
@@ -85,9 +87,9 @@ class _ClassDetailsScreenState extends State<ClassDetailsScreen> {
       }
     } catch (e) {
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('Error: $e')),
-        );
+        ScaffoldMessenger.of(
+          context,
+        ).showSnackBar(SnackBar(content: Text('Error: $e')));
       }
     }
   }
@@ -95,21 +97,22 @@ class _ClassDetailsScreenState extends State<ClassDetailsScreen> {
   Future<void> _removeStudent(StudentProfile student) async {
     final confirm = await showDialog<bool>(
       context: context,
-      builder: (context) => AlertDialog(
-        title: const Text('Remove Student'),
-        content: Text('Remove ${student.name} from this class?'),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(context, false),
-            child: const Text('Cancel'),
+      builder:
+          (context) => AlertDialog(
+            title: const Text('Remove Student'),
+            content: Text('Remove ${student.name} from this class?'),
+            actions: [
+              TextButton(
+                onPressed: () => Navigator.pop(context, false),
+                child: const Text('Cancel'),
+              ),
+              ElevatedButton(
+                onPressed: () => Navigator.pop(context, true),
+                style: ElevatedButton.styleFrom(backgroundColor: Colors.red),
+                child: const Text('Remove'),
+              ),
+            ],
           ),
-          ElevatedButton(
-            onPressed: () => Navigator.pop(context, true),
-            style: ElevatedButton.styleFrom(backgroundColor: Colors.red),
-            child: const Text('Remove'),
-          ),
-        ],
-      ),
     );
 
     if (confirm == true) {
@@ -126,9 +129,9 @@ class _ClassDetailsScreenState extends State<ClassDetailsScreen> {
         }
       } catch (e) {
         if (mounted) {
-          ScaffoldMessenger.of(context).showSnackBar(
-            SnackBar(content: Text('Error: $e')),
-          );
+          ScaffoldMessenger.of(
+            context,
+          ).showSnackBar(SnackBar(content: Text('Error: $e')));
         }
       }
     }
@@ -143,35 +146,38 @@ class _ClassDetailsScreenState extends State<ClassDetailsScreen> {
         foregroundColor: Colors.white,
         actions: [
           PopupMenuButton(
-            itemBuilder: (context) => [
-              PopupMenuItem(
-                value: 'toggle_enrollment',
-                child: Row(
-                  children: [
-                    Icon(
-                      widget.classModel.isEnrollmentOpen ? Icons.lock : Icons.lock_open,
-                      size: 20,
+            itemBuilder:
+                (context) => [
+                  PopupMenuItem(
+                    value: 'toggle_enrollment',
+                    child: Row(
+                      children: [
+                        Icon(
+                          widget.classModel.isEnrollmentOpen
+                              ? Icons.lock
+                              : Icons.lock_open,
+                          size: 20,
+                        ),
+                        const SizedBox(width: 8),
+                        Text(
+                          widget.classModel.isEnrollmentOpen
+                              ? 'Close Enrollment'
+                              : 'Open Enrollment',
+                        ),
+                      ],
                     ),
-                    const SizedBox(width: 8),
-                    Text(
-                      widget.classModel.isEnrollmentOpen
-                          ? 'Close Enrollment'
-                          : 'Open Enrollment',
+                  ),
+                  const PopupMenuItem(
+                    value: 'history',
+                    child: Row(
+                      children: [
+                        Icon(Icons.history, size: 20),
+                        SizedBox(width: 8),
+                        Text('Attendance History'),
+                      ],
                     ),
-                  ],
-                ),
-              ),
-              const PopupMenuItem(
-                value: 'history',
-                child: Row(
-                  children: [
-                    Icon(Icons.history, size: 20),
-                    SizedBox(width: 8),
-                    Text('Attendance History'),
-                  ],
-                ),
-              ),
-            ],
+                  ),
+                ],
             onSelected: (value) {
               if (value == 'toggle_enrollment') {
                 _toggleEnrollment();
@@ -179,9 +185,10 @@ class _ClassDetailsScreenState extends State<ClassDetailsScreen> {
                 Navigator.push(
                   context,
                   MaterialPageRoute(
-                    builder: (_) => ClassAttendanceHistoryScreen(
-                      classModel: widget.classModel,
-                    ),
+                    builder:
+                        (_) => ClassAttendanceHistoryScreen(
+                          classModel: widget.classModel,
+                        ),
                   ),
                 );
               }
@@ -231,11 +238,15 @@ class _ClassDetailsScreenState extends State<ClassDetailsScreen> {
                       ),
                     ),
                     Container(
-                      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 12,
+                        vertical: 6,
+                      ),
                       decoration: BoxDecoration(
-                        color: widget.classModel.isEnrollmentOpen
-                            ? Colors.green
-                            : Colors.grey[600],
+                        color:
+                            widget.classModel.isEnrollmentOpen
+                                ? Colors.green
+                                : Colors.grey[600],
                         borderRadius: BorderRadius.circular(20),
                       ),
                       child: Text(
@@ -254,7 +265,10 @@ class _ClassDetailsScreenState extends State<ClassDetailsScreen> {
                   children: [
                     _buildInfoItem(Icons.group, widget.classModel.section),
                     const SizedBox(width: 16),
-                    _buildInfoItem(Icons.calendar_today, widget.classModel.semester),
+                    _buildInfoItem(
+                      Icons.calendar_today,
+                      widget.classModel.semester,
+                    ),
                   ],
                 ),
                 const SizedBox(height: 8),
@@ -269,7 +283,11 @@ class _ClassDetailsScreenState extends State<ClassDetailsScreen> {
                   ),
                   child: Row(
                     children: [
-                      const Icon(Icons.vpn_key, color: Colors.white70, size: 16),
+                      const Icon(
+                        Icons.vpn_key,
+                        color: Colors.white70,
+                        size: 16,
+                      ),
                       const SizedBox(width: 8),
                       const Text(
                         'Code: ',
@@ -332,17 +350,17 @@ class _ClassDetailsScreenState extends State<ClassDetailsScreen> {
               children: [
                 const Text(
                   'Enrolled Students',
-                  style: TextStyle(
-                    fontSize: 16,
-                    fontWeight: FontWeight.bold,
-                  ),
+                  style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold),
                 ),
                 TextButton.icon(
                   onPressed: () async {
                     final result = await Navigator.push(
                       context,
                       MaterialPageRoute(
-                        builder: (_) => AddStudentsScreen(classModel: widget.classModel),
+                        builder:
+                            (_) => AddStudentsScreen(
+                              classModel: widget.classModel,
+                            ),
                       ),
                     );
                     if (result == true) {
@@ -358,49 +376,60 @@ class _ClassDetailsScreenState extends State<ClassDetailsScreen> {
 
           // Students List
           Expanded(
-            child: _isLoading
-                ? const Center(child: CircularProgressIndicator())
-                : _students.isEmpty
+            child:
+                _isLoading
+                    ? const Center(child: CircularProgressIndicator())
+                    : _students.isEmpty
                     ? Center(
-                        child: Column(
-                          mainAxisAlignment: MainAxisAlignment.center,
-                          children: [
-                            Icon(Icons.people_outline, size: 80, color: Colors.grey[400]),
-                            const SizedBox(height: 16),
-                            Text(
-                              'No students enrolled yet',
-                              style: TextStyle(fontSize: 16, color: Colors.grey[600]),
+                      child: Column(
+                        mainAxisAlignment: MainAxisAlignment.center,
+                        children: [
+                          Icon(
+                            Icons.people_outline,
+                            size: 80,
+                            color: Colors.grey[400],
+                          ),
+                          const SizedBox(height: 16),
+                          Text(
+                            'No students enrolled yet',
+                            style: TextStyle(
+                              fontSize: 16,
+                              color: Colors.grey[600],
                             ),
-                            const SizedBox(height: 8),
-                            TextButton.icon(
-                              onPressed: () async {
-                                final result = await Navigator.push(
-                                  context,
-                                  MaterialPageRoute(
-                                    builder: (_) => AddStudentsScreen(classModel: widget.classModel),
-                                  ),
-                                );
-                                if (result == true) {
-                                  _loadStudents();
-                                }
-                              },
-                              icon: const Icon(Icons.person_add),
-                              label: const Text('Add Students'),
-                            ),
-                          ],
-                        ),
-                      )
-                    : RefreshIndicator(
-                        onRefresh: _loadStudents,
-                        child: ListView.builder(
-                          padding: const EdgeInsets.symmetric(horizontal: 16),
-                          itemCount: _students.length,
-                          itemBuilder: (context, index) {
-                            final student = _students[index];
-                            return _buildStudentCard(student);
-                          },
-                        ),
+                          ),
+                          const SizedBox(height: 8),
+                          TextButton.icon(
+                            onPressed: () async {
+                              final result = await Navigator.push(
+                                context,
+                                MaterialPageRoute(
+                                  builder:
+                                      (_) => AddStudentsScreen(
+                                        classModel: widget.classModel,
+                                      ),
+                                ),
+                              );
+                              if (result == true) {
+                                _loadStudents();
+                              }
+                            },
+                            icon: const Icon(Icons.person_add),
+                            label: const Text('Add Students'),
+                          ),
+                        ],
                       ),
+                    )
+                    : RefreshIndicator(
+                      onRefresh: _loadStudents,
+                      child: ListView.builder(
+                        padding: const EdgeInsets.symmetric(horizontal: 16),
+                        itemCount: _students.length,
+                        itemBuilder: (context, index) {
+                          final student = _students[index];
+                          return _buildStudentCard(student);
+                        },
+                      ),
+                    ),
           ),
         ],
       ),
@@ -408,28 +437,36 @@ class _ClassDetailsScreenState extends State<ClassDetailsScreen> {
         child: Padding(
           padding: const EdgeInsets.all(16),
           child: ElevatedButton.icon(
-            onPressed: _isLoading
-                ? null
-                : () {
-                    if (_students.isEmpty) {
-                      ScaffoldMessenger.of(context).showSnackBar(
-                        const SnackBar(
-                          content: Text('No students enrolled yet. Add students first.'),
-                          backgroundColor: Colors.orange,
-                          duration: Duration(seconds: 3),
+            onPressed:
+                _isLoading
+                    ? null
+                    : () {
+                      if (_students.isEmpty) {
+                        ScaffoldMessenger.of(context).showSnackBar(
+                          const SnackBar(
+                            content: Text(
+                              'No students enrolled yet. Add students first.',
+                            ),
+                            backgroundColor: Colors.orange,
+                            duration: Duration(seconds: 3),
+                          ),
+                        );
+                        return;
+                      }
+                      Navigator.push(
+                        context,
+                        MaterialPageRoute(
+                          builder:
+                              (_) => TakeAttendanceScreen(
+                                classModel: widget.classModel,
+                              ),
                         ),
                       );
-                      return;
-                    }
-                    Navigator.push(
-                      context,
-                      MaterialPageRoute(
-                        builder: (_) => TakeAttendanceScreen(classModel: widget.classModel),
-                      ),
-                    );
-                  },
+                    },
             icon: const Icon(Icons.bluetooth_searching),
-            label: Text(_students.isEmpty ? 'Add Students First' : 'Take Attendance'),
+            label: Text(
+              _students.isEmpty ? 'Add Students First' : 'Take Attendance',
+            ),
             style: ElevatedButton.styleFrom(
               backgroundColor: _students.isEmpty ? Colors.grey : Colors.green,
               foregroundColor: Colors.white,
@@ -447,15 +484,17 @@ class _ClassDetailsScreenState extends State<ClassDetailsScreen> {
       children: [
         Icon(icon, color: Colors.white70, size: 16),
         const SizedBox(width: 6),
-        Text(
-          text,
-          style: const TextStyle(color: Colors.white70, fontSize: 14),
-        ),
+        Text(text, style: const TextStyle(color: Colors.white70, fontSize: 14)),
       ],
     );
   }
 
-  Widget _buildStatCard(String label, String value, IconData icon, Color color) {
+  Widget _buildStatCard(
+    String label,
+    String value,
+    IconData icon,
+    Color color,
+  ) {
     return Container(
       padding: const EdgeInsets.all(12),
       decoration: BoxDecoration(
@@ -478,10 +517,7 @@ class _ClassDetailsScreenState extends State<ClassDetailsScreen> {
           const SizedBox(height: 2),
           Text(
             label,
-            style: TextStyle(
-              fontSize: 11,
-              color: color.withOpacity(0.8),
-            ),
+            style: TextStyle(fontSize: 11, color: color.withOpacity(0.8)),
             textAlign: TextAlign.center,
             maxLines: 1,
             overflow: TextOverflow.ellipsis,
@@ -499,7 +535,10 @@ class _ClassDetailsScreenState extends State<ClassDetailsScreen> {
           backgroundColor: Colors.indigo[100],
           child: Text(
             student.name[0].toUpperCase(),
-            style: TextStyle(color: Colors.indigo[600], fontWeight: FontWeight.bold),
+            style: TextStyle(
+              color: Colors.indigo[600],
+              fontWeight: FontWeight.bold,
+            ),
           ),
         ),
         title: Text(
