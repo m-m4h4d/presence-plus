@@ -58,7 +58,8 @@ class TeacherBroadcastService {
   }
 
   /// Starts BLE broadcasting using the device's Bluetooth name.
-  /// The [sessionUuid] is passed for logging; the actual beacon is the device name.
+  /// Throws a [BleNotSupportedException] if the device hardware does not
+  /// support BLE peripheral/advertise mode.
   Future<bool> startBroadcasting(String sessionUuid) async {
     try {
       if (_isAdvertising) return true;
@@ -69,6 +70,21 @@ class TeacherBroadcastService {
         debugPrint('Bluetooth is off');
         return false;
       }
+
+      // ── Hardware support check ──────────────────────────────────────────
+      // Not all Android phones support BLE peripheral (advertise) mode.
+      // Budget chipsets (e.g. Snapdragon 460 in Oppo A53, Nokia 3.4) do NOT.
+      // flutter_ble_peripheral will throw an unclear error without this check.
+      final supported = await _blePeripheral.isSupported;
+      if (!supported) {
+        debugPrint('Teacher: ❌ This device does NOT support BLE advertising.');
+        throw UnsupportedError(
+          'Your device hardware does not support BLE broadcasting.\n'
+          'The Teacher role requires a mid-range or higher phone.\n'
+          '(e.g. Samsung S8+, Pixel 4+, or any Snapdragon 6xx/8xx device)',
+        );
+      }
+      // ───────────────────────────────────────────────────────────────────
 
       // Stop any existing advertisement first
       try {
