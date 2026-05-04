@@ -86,7 +86,7 @@ class _StudentBroadcastScreenState extends State<StudentBroadcastScreen> {
     });
 
     try {
-      // 1. Fetch active sessionUuid from Firebase for this specific class
+      // 1. Fetch active session from Firebase for this specific class
       final sessionData = await AttendanceService().getActiveSessionForClass(widget.classModel.id);
       
       if (sessionData == null) {
@@ -95,10 +95,18 @@ class _StudentBroadcastScreenState extends State<StudentBroadcastScreen> {
       
       final String sessionId = sessionData['sessionId'];
       final String sessionUuid = sessionData['sessionUuid'];
+      final String teacherDeviceName = sessionData['teacherDeviceName'] ?? '';
 
-      // 2. Start scanning with timeout
+      if (teacherDeviceName.isEmpty) {
+        throw Exception('Session data is incomplete. Ask your teacher to restart the session.');
+      }
+
+      debugPrint('StudentScreen: Will scan for device named "$teacherDeviceName"');
+
+      // 2. Start scanning — match by device name
       final success = await _scanService.startScanning(
         sessionUuid: sessionUuid,
+        teacherDeviceName: teacherDeviceName,
         onFound: () async {
           if (_alreadyMarked) return;
           _alreadyMarked = true;
@@ -115,8 +123,8 @@ class _StudentBroadcastScreenState extends State<StudentBroadcastScreen> {
       );
 
       if (success) {
-        // 3. Setup 10-second timeout
-        Future.delayed(const Duration(seconds: 10), () async {
+        // 3. Setup 30-second timeout
+        Future.delayed(const Duration(seconds: 30), () async {
           if (mounted && _isScanning && !_alreadyMarked) {
             await _scanService.stopScanning();
             setState(() => _isScanning = false);

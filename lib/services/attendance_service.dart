@@ -13,7 +13,9 @@ import '../models/student_profile.dart';
 class AttendanceService {
   final FirebaseFirestore _firestore = FirebaseFirestore.instance;
 
-  /// Create a new attendance session
+  /// Create a new attendance session.
+  /// [teacherDeviceName] is the Bluetooth adapter name of the teacher's phone,
+  /// used by students to identify the teacher's BLE beacon.
   Future<Map<String, dynamic>> createSession({
     required String classId,
     required String className,
@@ -21,6 +23,7 @@ class AttendanceService {
     required String teacherId,
     required String teacherName,
     required List<StudentProfile> students,
+    required String teacherDeviceName,
   }) async {
     final sessionDoc = _firestore.collection('attendance_sessions').doc();
     final sessionUuid = const Uuid().v4();
@@ -38,6 +41,7 @@ class AttendanceService {
       'presentCount': 0,
       'absentCount': students.length,
       'sessionUuid': sessionUuid,
+      'teacherDeviceName': teacherDeviceName, // BT name for student scanning
     };
 
     await sessionDoc.set(sessionMap);
@@ -162,7 +166,7 @@ class AttendanceService {
     return AttendanceSession.fromMap(doc.data()!, doc.id);
   }
 
-  /// Get active session for student
+  /// Get active session for student — returns sessionId, sessionUuid, and teacherDeviceName
   Future<Map<String, dynamic>?> getActiveSessionForStudent(String studentId) async {
     try {
       final sessionsSnapshot = await _firestore
@@ -182,6 +186,7 @@ class AttendanceService {
             return {
               'sessionId': doc.id,
               'sessionUuid': data['sessionUuid'],
+              'teacherDeviceName': data['teacherDeviceName'] ?? '',
             };
           }
         }
@@ -192,22 +197,19 @@ class AttendanceService {
     return null;
   }
 
-  /// Get active session for a specific class
+  /// Get active session for a specific class — returns sessionId, sessionUuid, and teacherDeviceName
   Future<Map<String, dynamic>?> getActiveSessionForClass(String classId) async {
     try {
-      // Query only by status to avoid needing a Firebase composite index
       final sessionsSnapshot = await _firestore
           .collection('attendance_sessions')
           .where('status', isEqualTo: 'active')
           .get();
           
-      // Filter by classId locally
       var classSessions = sessionsSnapshot.docs
           .where((doc) => doc.data()['classId'] == classId)
           .toList();
 
       if (classSessions.isNotEmpty) {
-        // Sort by startTime descending (newest first)
         classSessions.sort((a, b) {
           final timeA = a.data()['startTime'] as String? ?? '';
           final timeB = b.data()['startTime'] as String? ?? '';
@@ -220,6 +222,7 @@ class AttendanceService {
           return {
             'sessionId': doc.id,
             'sessionUuid': data['sessionUuid'],
+            'teacherDeviceName': data['teacherDeviceName'] ?? '',
           };
         }
       }
