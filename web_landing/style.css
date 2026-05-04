@@ -258,14 +258,14 @@ h1 {
     }
 }
 
-@media (min-width: 1440px) {
+/* @media (min-width: 1440px) {
     .contributors-grid {
         grid-template-columns: repeat(6, 1fr);
     }
     #contributors .container {
         max-width: 1400px;
     }
-}
+} */
 
 .contributor-card {
     text-align: center;
