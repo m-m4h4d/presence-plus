@@ -9,6 +9,7 @@ list(APPEND FLUTTER_PLUGIN_LIST
   firebase_core
   firebase_storage
   flutter_ble_peripheral
+  permission_handler_windows
   share_plus
   universal_ble
   url_launcher_windows

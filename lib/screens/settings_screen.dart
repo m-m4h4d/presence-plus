@@ -14,7 +14,10 @@ class SettingsScreen extends StatelessWidget {
     return Scaffold(
       appBar: AppBar(
         title: const Text('Settings'),
-        backgroundColor: isDark ? Theme.of(context).appBarTheme.backgroundColor : Colors.blue[600],
+        backgroundColor:
+            isDark
+                ? Theme.of(context).appBarTheme.backgroundColor
+                : Colors.blue[600],
         foregroundColor: Colors.white,
       ),
       body: ListView(
@@ -34,13 +37,16 @@ class SettingsScreen extends StatelessWidget {
             decoration: BoxDecoration(
               color: Theme.of(context).cardColor,
               borderRadius: BorderRadius.circular(12),
-              boxShadow: isDark ? null : [
-                BoxShadow(
-                  color: Colors.grey.withValues(alpha: 0.1),
-                  blurRadius: 10,
-                  offset: const Offset(0, 4),
-                ),
-              ],
+              boxShadow:
+                  isDark
+                      ? null
+                      : [
+                        BoxShadow(
+                          color: Colors.grey.withValues(alpha: 0.1),
+                          blurRadius: 10,
+                          offset: const Offset(0, 4),
+                        ),
+                      ],
             ),
             child: ListTile(
               leading: Icon(
@@ -53,7 +59,7 @@ class SettingsScreen extends StatelessWidget {
               subtitle: const Text('Toggle between light and dark theme'),
               trailing: Switch(
                 value: themeProvider.themeMode == ThemeMode.dark,
-                activeColor: isDark ? Colors.blue[400] : Colors.blue[600],
+                activeThumbColor: isDark ? Colors.blue[400] : Colors.blue[600],
                 onChanged: (value) {
                   themeProvider.toggleTheme(value);
                 },
@@ -77,21 +83,31 @@ class SettingsScreen extends StatelessWidget {
             decoration: BoxDecoration(
               color: Theme.of(context).cardColor,
               borderRadius: BorderRadius.circular(12),
-              boxShadow: isDark ? null : [
-                BoxShadow(
-                  color: Colors.grey.withValues(alpha: 0.1),
-                  blurRadius: 10,
-                  offset: const Offset(0, 4),
-                ),
-              ],
+              boxShadow:
+                  isDark
+                      ? null
+                      : [
+                        BoxShadow(
+                          color: Colors.grey.withValues(alpha: 0.1),
+                          blurRadius: 10,
+                          offset: const Offset(0, 4),
+                        ),
+                      ],
             ),
             child: Column(
               children: [
                 ListTile(
-                  leading: Icon(Icons.notifications, color: isDark ? Colors.blue[400] : Colors.blue[600]),
+                  leading: Icon(
+                    Icons.notifications,
+                    color: isDark ? Colors.blue[400] : Colors.blue[600],
+                  ),
                   title: const Text('Notifications'),
                   subtitle: const Text('Manage app notifications'),
-                  trailing: Icon(Icons.arrow_forward_ios, size: 16, color: isDark ? Colors.grey[400] : Colors.grey[600]),
+                  trailing: Icon(
+                    Icons.arrow_forward_ios,
+                    size: 16,
+                    color: isDark ? Colors.grey[400] : Colors.grey[600],
+                  ),
                   onTap: () {
                     ScaffoldMessenger.of(context).showSnackBar(
                       const SnackBar(
@@ -100,12 +116,22 @@ class SettingsScreen extends StatelessWidget {
                     );
                   },
                 ),
-                Divider(height: 1, color: isDark ? Colors.grey[800] : Colors.grey[200]),
+                Divider(
+                  height: 1,
+                  color: isDark ? Colors.grey[800] : Colors.grey[200],
+                ),
                 ListTile(
-                  leading: Icon(Icons.security, color: isDark ? Colors.blue[400] : Colors.blue[600]),
+                  leading: Icon(
+                    Icons.security,
+                    color: isDark ? Colors.blue[400] : Colors.blue[600],
+                  ),
                   title: const Text('Privacy & Security'),
                   subtitle: const Text('Manage your data and permissions'),
-                  trailing: Icon(Icons.arrow_forward_ios, size: 16, color: isDark ? Colors.grey[400] : Colors.grey[600]),
+                  trailing: Icon(
+                    Icons.arrow_forward_ios,
+                    size: 16,
+                    color: isDark ? Colors.grey[400] : Colors.grey[600],
+                  ),
                   onTap: () {
                     ScaffoldMessenger.of(context).showSnackBar(
                       const SnackBar(
