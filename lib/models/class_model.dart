@@ -61,7 +61,8 @@ class ClassModel {
       isEnrollmentOpen: map['isEnrollmentOpen'] ?? true,
       maxStudents: map['maxStudents'] ?? 100,
       createdAt: DateTime.parse(map['createdAt']),
-      updatedAt: map['updatedAt'] != null ? DateTime.parse(map['updatedAt']) : null,
+      updatedAt:
+          map['updatedAt'] != null ? DateTime.parse(map['updatedAt']) : null,
     );
   }
 

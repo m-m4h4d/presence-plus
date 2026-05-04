@@ -60,21 +60,24 @@ class _ManageClassesScreenState extends State<ManageClassesScreen> {
   Future<void> _deleteClass(ClassModel classModel) async {
     final confirm = await showDialog<bool>(
       context: context,
-      builder: (context) => AlertDialog(
-        title: const Text('Delete Class'),
-        content: Text('Are you sure you want to delete "${classModel.className}"? This will remove all enrollments.'),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(context, false),
-            child: const Text('Cancel'),
+      builder:
+          (context) => AlertDialog(
+            title: const Text('Delete Class'),
+            content: Text(
+              'Are you sure you want to delete "${classModel.className}"? This will remove all enrollments.',
+            ),
+            actions: [
+              TextButton(
+                onPressed: () => Navigator.pop(context, false),
+                child: const Text('Cancel'),
+              ),
+              ElevatedButton(
+                onPressed: () => Navigator.pop(context, true),
+                style: ElevatedButton.styleFrom(backgroundColor: Colors.red),
+                child: const Text('Delete'),
+              ),
+            ],
           ),
-          ElevatedButton(
-            onPressed: () => Navigator.pop(context, true),
-            style: ElevatedButton.styleFrom(backgroundColor: Colors.red),
-            child: const Text('Delete'),
-          ),
-        ],
-      ),
     );
 
     if (confirm == true) {
@@ -91,9 +94,9 @@ class _ManageClassesScreenState extends State<ManageClassesScreen> {
         }
       } catch (e) {
         if (mounted) {
-          ScaffoldMessenger.of(context).showSnackBar(
-            SnackBar(content: Text('Error: $e')),
-          );
+          ScaffoldMessenger.of(
+            context,
+          ).showSnackBar(SnackBar(content: Text('Error: $e')));
         }
       }
     }
@@ -108,38 +111,39 @@ class _ManageClassesScreenState extends State<ManageClassesScreen> {
         foregroundColor: Colors.white,
       ),
       drawer: const TeacherDrawer(),
-      body: _isLoading
-          ? const Center(child: CircularProgressIndicator())
-          : _classes.isEmpty
+      body:
+          _isLoading
+              ? const Center(child: CircularProgressIndicator())
+              : _classes.isEmpty
               ? Center(
-                  child: Column(
-                    mainAxisAlignment: MainAxisAlignment.center,
-                    children: [
-                      Icon(Icons.class_, size: 80, color: Colors.grey[400]),
-                      const SizedBox(height: 16),
-                      Text(
-                        'No classes yet',
-                        style: TextStyle(fontSize: 18, color: Colors.grey[600]),
-                      ),
-                      const SizedBox(height: 8),
-                      Text(
-                        'Tap + to create your first class',
-                        style: TextStyle(fontSize: 14, color: Colors.grey[500]),
-                      ),
-                    ],
-                  ),
-                )
-              : RefreshIndicator(
-                  onRefresh: _loadClasses,
-                  child: ListView.builder(
-                    padding: const EdgeInsets.all(16),
-                    itemCount: _classes.length,
-                    itemBuilder: (context, index) {
-                      final classModel = _classes[index];
-                      return _buildClassCard(classModel);
-                    },
-                  ),
+                child: Column(
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  children: [
+                    Icon(Icons.class_, size: 80, color: Colors.grey[400]),
+                    const SizedBox(height: 16),
+                    Text(
+                      'No classes yet',
+                      style: TextStyle(fontSize: 18, color: Colors.grey[600]),
+                    ),
+                    const SizedBox(height: 8),
+                    Text(
+                      'Tap + to create your first class',
+                      style: TextStyle(fontSize: 14, color: Colors.grey[500]),
+                    ),
+                  ],
                 ),
+              )
+              : RefreshIndicator(
+                onRefresh: _loadClasses,
+                child: ListView.builder(
+                  padding: const EdgeInsets.all(16),
+                  itemCount: _classes.length,
+                  itemBuilder: (context, index) {
+                    final classModel = _classes[index];
+                    return _buildClassCard(classModel);
+                  },
+                ),
+              ),
       floatingActionButton: FloatingActionButton.extended(
         onPressed: () async {
           final result = await Navigator.push(
@@ -205,39 +209,48 @@ class _ManageClassesScreenState extends State<ManageClassesScreen> {
                     ),
                   ),
                   PopupMenuButton(
-                    itemBuilder: (context) => [
-                      const PopupMenuItem(
-                        value: 'attendance',
-                        child: Row(
-                          children: [
-                            Icon(Icons.bluetooth_searching, color: Colors.green, size: 20),
-                            SizedBox(width: 8),
-                            Text('Take Attendance'),
-                          ],
-                        ),
-                      ),
-                      const PopupMenuItem(
-                        value: 'delete',
-                        child: Row(
-                          children: [
-                            Icon(Icons.delete, color: Colors.red, size: 20),
-                            SizedBox(width: 8),
-                            Text('Delete'),
-                          ],
-                        ),
-                      ),
-                    ],
+                    itemBuilder:
+                        (context) => [
+                          const PopupMenuItem(
+                            value: 'attendance',
+                            child: Row(
+                              children: [
+                                Icon(
+                                  Icons.bluetooth_searching,
+                                  color: Colors.green,
+                                  size: 20,
+                                ),
+                                SizedBox(width: 8),
+                                Text('Take Attendance'),
+                              ],
+                            ),
+                          ),
+                          const PopupMenuItem(
+                            value: 'delete',
+                            child: Row(
+                              children: [
+                                Icon(Icons.delete, color: Colors.red, size: 20),
+                                SizedBox(width: 8),
+                                Text('Delete'),
+                              ],
+                            ),
+                          ),
+                        ],
                     onSelected: (value) async {
                       if (value == 'delete') {
                         _deleteClass(classModel);
                       } else if (value == 'attendance') {
                         // Check if class has students
-                        final count = await _classService.getEnrollmentCount(classModel.id);
+                        final count = await _classService.getEnrollmentCount(
+                          classModel.id,
+                        );
                         if (count == 0) {
                           if (mounted) {
                             ScaffoldMessenger.of(context).showSnackBar(
                               const SnackBar(
-                                content: Text('No students enrolled yet. Add students first.'),
+                                content: Text(
+                                  'No students enrolled yet. Add students first.',
+                                ),
                                 backgroundColor: Colors.orange,
                                 duration: Duration(seconds: 3),
                               ),
@@ -245,13 +258,16 @@ class _ManageClassesScreenState extends State<ManageClassesScreen> {
                           }
                           return;
                         }
-                        
+
                         // Navigate to take attendance
                         if (mounted) {
                           Navigator.push(
                             context,
                             MaterialPageRoute(
-                              builder: (_) => TakeAttendanceScreen(classModel: classModel),
+                              builder:
+                                  (_) => TakeAttendanceScreen(
+                                    classModel: classModel,
+                                  ),
                             ),
                           );
                         }
@@ -280,25 +296,41 @@ class _ManageClassesScreenState extends State<ManageClassesScreen> {
               Row(
                 children: [
                   Container(
-                    padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 8,
+                      vertical: 4,
+                    ),
                     decoration: BoxDecoration(
-                      color: classModel.isEnrollmentOpen ? Colors.green[100] : Colors.grey[300],
+                      color:
+                          classModel.isEnrollmentOpen
+                              ? Colors.green[100]
+                              : Colors.grey[300],
                       borderRadius: BorderRadius.circular(12),
                     ),
                     child: Row(
                       mainAxisSize: MainAxisSize.min,
                       children: [
                         Icon(
-                          classModel.isEnrollmentOpen ? Icons.check_circle : Icons.lock,
+                          classModel.isEnrollmentOpen
+                              ? Icons.check_circle
+                              : Icons.lock,
                           size: 14,
-                          color: classModel.isEnrollmentOpen ? Colors.green : Colors.grey,
+                          color:
+                              classModel.isEnrollmentOpen
+                                  ? Colors.green
+                                  : Colors.grey,
                         ),
                         const SizedBox(width: 4),
                         Text(
-                          classModel.isEnrollmentOpen ? 'Enrollment Open' : 'Enrollment Closed',
+                          classModel.isEnrollmentOpen
+                              ? 'Enrollment Open'
+                              : 'Enrollment Closed',
                           style: TextStyle(
                             fontSize: 11,
-                            color: classModel.isEnrollmentOpen ? Colors.green[700] : Colors.grey[700],
+                            color:
+                                classModel.isEnrollmentOpen
+                                    ? Colors.green[700]
+                                    : Colors.grey[700],
                           ),
                         ),
                       ],
@@ -325,10 +357,7 @@ class _ManageClassesScreenState extends State<ManageClassesScreen> {
         children: [
           Icon(icon, size: 14, color: color),
           const SizedBox(width: 4),
-          Text(
-            label,
-            style: TextStyle(fontSize: 12, color: color),
-          ),
+          Text(label, style: TextStyle(fontSize: 12, color: color)),
         ],
       ),
     );

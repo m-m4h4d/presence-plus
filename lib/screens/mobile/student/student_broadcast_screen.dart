@@ -41,7 +41,7 @@ class _StudentBroadcastScreenState extends State<StudentBroadcastScreen> {
       if (user == null) return;
 
       final profile = await StudentProfileService().getProfile(user.uid);
-      
+
       setState(() {
         _profile = profile;
         _profileLoading = false;
@@ -49,9 +49,9 @@ class _StudentBroadcastScreenState extends State<StudentBroadcastScreen> {
     } catch (e) {
       setState(() => _profileLoading = false);
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('Error loading profile: $e')),
-        );
+        ScaffoldMessenger.of(
+          context,
+        ).showSnackBar(SnackBar(content: Text('Error loading profile: $e')));
       }
     }
   }
@@ -87,21 +87,29 @@ class _StudentBroadcastScreenState extends State<StudentBroadcastScreen> {
 
     try {
       // 1. Fetch active session from Firebase for this specific class
-      final sessionData = await AttendanceService().getActiveSessionForClass(widget.classModel.id);
-      
+      final sessionData = await AttendanceService().getActiveSessionForClass(
+        widget.classModel.id,
+      );
+
       if (sessionData == null) {
-        throw Exception('No active class session found for ${widget.classModel.className} right now.');
+        throw Exception(
+          'No active class session found for ${widget.classModel.className} right now.',
+        );
       }
-      
+
       final String sessionId = sessionData['sessionId'];
       final String sessionUuid = sessionData['sessionUuid'];
       final String teacherDeviceName = sessionData['teacherDeviceName'] ?? '';
 
       if (teacherDeviceName.isEmpty) {
-        throw Exception('Session data is incomplete. Ask your teacher to restart the session.');
+        throw Exception(
+          'Session data is incomplete. Ask your teacher to restart the session.',
+        );
       }
 
-      debugPrint('StudentScreen: Will scan for device named "$teacherDeviceName"');
+      debugPrint(
+        'StudentScreen: Will scan for device named "$teacherDeviceName"',
+      );
 
       // 2. Start scanning — match by device name
       final success = await _scanService.startScanning(
@@ -110,11 +118,11 @@ class _StudentBroadcastScreenState extends State<StudentBroadcastScreen> {
         onFound: () async {
           if (_alreadyMarked) return;
           _alreadyMarked = true;
-          
+
           await _scanService.stopScanning();
-          
+
           await _markAttendance(sessionId, 'ble_scan');
-          
+
           if (mounted) {
             setState(() => _isScanning = false);
             _showSuccessScreen();
@@ -128,11 +136,13 @@ class _StudentBroadcastScreenState extends State<StudentBroadcastScreen> {
           if (mounted && _isScanning && !_alreadyMarked) {
             await _scanService.stopScanning();
             setState(() => _isScanning = false);
-            
+
             if (mounted) {
               ScaffoldMessenger.of(context).showSnackBar(
                 const SnackBar(
-                  content: Text('Teacher not found. Ensure you are nearby and try again.'),
+                  content: Text(
+                    'Teacher not found. Ensure you are nearby and try again.',
+                  ),
                   backgroundColor: Colors.orange,
                   duration: Duration(seconds: 4),
                 ),
@@ -168,24 +178,25 @@ class _StudentBroadcastScreenState extends State<StudentBroadcastScreen> {
     final user = FirebaseAuth.instance.currentUser;
     if (user == null || _profile == null) return;
 
-    final recordsSnapshot = await FirebaseFirestore.instance
-        .collection('attendance_sessions')
-        .doc(sessionId)
-        .collection('records')
-        .where('studentId', isEqualTo: user.uid)
-        .get();
+    final recordsSnapshot =
+        await FirebaseFirestore.instance
+            .collection('attendance_sessions')
+            .doc(sessionId)
+            .collection('records')
+            .where('studentId', isEqualTo: user.uid)
+            .get();
 
     if (recordsSnapshot.docs.isEmpty) return;
 
     final recordDoc = recordsSnapshot.docs.first;
-    
+
     // Strict overwrite protection
     await recordDoc.reference.set({
       'status': 'present',
       'markingMethod': method,
       'markedAt': DateTime.now().toIso8601String(),
     }, SetOptions(merge: true));
-    
+
     // Update count
     await AttendanceService().markPresent(
       sessionId: sessionId,
@@ -198,38 +209,41 @@ class _StudentBroadcastScreenState extends State<StudentBroadcastScreen> {
     await _scanService.stopScanning();
     setState(() => _isScanning = false);
   }
-  
+
   void _showSuccessScreen() {
     showDialog(
       context: context,
       barrierDismissible: false,
-      builder: (context) => AlertDialog(
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
-        content: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            const Icon(Icons.check_circle, color: Colors.green, size: 80),
-            const SizedBox(height: 20),
-            const Text(
-              'Attendance Marked Successfully!',
-              textAlign: TextAlign.center,
-              style: TextStyle(fontSize: 20, fontWeight: FontWeight.bold),
+      builder:
+          (context) => AlertDialog(
+            shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(20),
             ),
-            const SizedBox(height: 20),
-            ElevatedButton(
-              onPressed: () {
-                Navigator.pop(context); // Close dialog
-                Navigator.pop(context); // Go back
-              },
-              style: ElevatedButton.styleFrom(
-                backgroundColor: Colors.green,
-                foregroundColor: Colors.white,
-              ),
-              child: const Text('Back to Home'),
+            content: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                const Icon(Icons.check_circle, color: Colors.green, size: 80),
+                const SizedBox(height: 20),
+                const Text(
+                  'Attendance Marked Successfully!',
+                  textAlign: TextAlign.center,
+                  style: TextStyle(fontSize: 20, fontWeight: FontWeight.bold),
+                ),
+                const SizedBox(height: 20),
+                ElevatedButton(
+                  onPressed: () {
+                    Navigator.pop(context); // Close dialog
+                    Navigator.pop(context); // Go back
+                  },
+                  style: ElevatedButton.styleFrom(
+                    backgroundColor: Colors.green,
+                    foregroundColor: Colors.white,
+                  ),
+                  child: const Text('Back to Home'),
+                ),
+              ],
             ),
-          ],
-        ),
-      ),
+          ),
     );
   }
 
@@ -241,160 +255,186 @@ class _StudentBroadcastScreenState extends State<StudentBroadcastScreen> {
         backgroundColor: Colors.indigo[600],
         foregroundColor: Colors.white,
       ),
-      body: _profileLoading
-          ? const Center(child: CircularProgressIndicator())
-          : SingleChildScrollView(
-              padding: const EdgeInsets.all(16),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  // Profile Card
-                  Container(
-                    width: double.infinity,
-                    padding: const EdgeInsets.all(20),
-                    decoration: BoxDecoration(
-                      gradient: LinearGradient(
-                        colors: [Colors.indigo[600]!, Colors.indigo[400]!],
+      body:
+          _profileLoading
+              ? const Center(child: CircularProgressIndicator())
+              : SingleChildScrollView(
+                padding: const EdgeInsets.all(16),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    // Profile Card
+                    Container(
+                      width: double.infinity,
+                      padding: const EdgeInsets.all(20),
+                      decoration: BoxDecoration(
+                        gradient: LinearGradient(
+                          colors: [Colors.indigo[600]!, Colors.indigo[400]!],
+                        ),
+                        borderRadius: BorderRadius.circular(16),
                       ),
-                      borderRadius: BorderRadius.circular(16),
-                    ),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        const Text(
-                          'Your Profile',
-                          style: TextStyle(
-                            color: Colors.white70,
-                            fontSize: 14,
-                          ),
-                        ),
-                        const SizedBox(height: 8),
-                        Text(
-                          _profile?.name ?? 'Student',
-                          style: const TextStyle(
-                            color: Colors.white,
-                            fontSize: 24,
-                            fontWeight: FontWeight.bold,
-                          ),
-                        ),
-                        const SizedBox(height: 8),
-                        Text(
-                          'Roll No: ${_profile?.rollNumber ?? 'N/A'}',
-                          style: const TextStyle(
-                            color: Colors.white70,
-                            fontSize: 16,
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-
-                  const SizedBox(height: 24),
-
-                  // Status Card
-                  Container(
-                    width: double.infinity,
-                    padding: const EdgeInsets.all(20),
-                    decoration: BoxDecoration(
-                      color: _isScanning ? Colors.blue[50] : Colors.grey[100],
-                      borderRadius: BorderRadius.circular(12),
-                      border: Border.all(
-                        color: _isScanning ? Colors.blue : Colors.grey[300]!,
-                        width: 2,
-                      ),
-                    ),
-                    child: Column(
-                      children: [
-                        if (_isScanning)
-                           const CircularProgressIndicator()
-                        else
-                          Icon(
-                            Icons.bluetooth_searching,
-                            size: 64,
-                            color: Colors.grey[600],
-                          ),
-                        const SizedBox(height: 16),
-                        Text(
-                          _isScanning ? 'Scanning for Teacher...' : 'Ready to Mark Attendance',
-                          style: TextStyle(
-                            fontSize: 20,
-                            fontWeight: FontWeight.bold,
-                            color: _isScanning ? Colors.blue[700] : Colors.grey[700],
-                          ),
-                        ),
-                        const SizedBox(height: 8),
-                        Text(
-                          _isScanning
-                              ? 'Please wait, checking for teacher\'s signal.'
-                              : 'Tap the button below when teacher starts class session.',
-                          textAlign: TextAlign.center,
-                          style: TextStyle(
-                            fontSize: 14,
-                            color: Colors.grey[600],
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-
-                  const SizedBox(height: 24),
-
-                  // Control Button
-                  SizedBox(
-                    width: double.infinity,
-                    child: ElevatedButton.icon(
-                      onPressed: _isScanning ? _stopScanning : _startScanningForAttendance,
-                      icon: Icon(_isScanning ? Icons.stop : Icons.bluetooth_searching),
-                      label: Text(
-                        _isScanning ? 'Stop Scanning' : 'Scan & Mark Attendance',
-                        style: const TextStyle(fontSize: 16),
-                      ),
-                      style: ElevatedButton.styleFrom(
-                        backgroundColor: _isScanning ? Colors.red : Colors.green,
-                        foregroundColor: Colors.white,
-                        padding: const EdgeInsets.symmetric(vertical: 16),
-                      ),
-                    ),
-                  ),
-
-                  const SizedBox(height: 24),
-
-                  // Instructions Card
-                  Container(
-                    padding: const EdgeInsets.all(16),
-                    decoration: BoxDecoration(
-                      color: Colors.blue[50],
-                      borderRadius: BorderRadius.circular(12),
-                      border: Border.all(color: Colors.blue[200]!),
-                    ),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Row(
-                          children: [
-                            Icon(Icons.info_outline, color: Colors.blue[700]),
-                            const SizedBox(width: 8),
-                            Text(
-                              'How it works',
-                              style: TextStyle(
-                                fontSize: 16,
-                                fontWeight: FontWeight.bold,
-                                color: Colors.blue[700],
-                              ),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          const Text(
+                            'Your Profile',
+                            style: TextStyle(
+                              color: Colors.white70,
+                              fontSize: 14,
                             ),
-                          ],
-                        ),
-                        const SizedBox(height: 12),
-                        _buildInstructionStep('1', 'Wait for teacher to start class session'),
-                        _buildInstructionStep('2', 'Tap "Scan & Mark Attendance" button'),
-                        _buildInstructionStep('3', 'Your phone will find the teacher automatically'),
-                        _buildInstructionStep('4', 'Success screen will appear'),
-                      ],
+                          ),
+                          const SizedBox(height: 8),
+                          Text(
+                            _profile?.name ?? 'Student',
+                            style: const TextStyle(
+                              color: Colors.white,
+                              fontSize: 24,
+                              fontWeight: FontWeight.bold,
+                            ),
+                          ),
+                          const SizedBox(height: 8),
+                          Text(
+                            'Roll No: ${_profile?.rollNumber ?? 'N/A'}',
+                            style: const TextStyle(
+                              color: Colors.white70,
+                              fontSize: 16,
+                            ),
+                          ),
+                        ],
+                      ),
                     ),
-                  ),
-                ],
+
+                    const SizedBox(height: 24),
+
+                    // Status Card
+                    Container(
+                      width: double.infinity,
+                      padding: const EdgeInsets.all(20),
+                      decoration: BoxDecoration(
+                        color: _isScanning ? Colors.blue[50] : Colors.grey[100],
+                        borderRadius: BorderRadius.circular(12),
+                        border: Border.all(
+                          color: _isScanning ? Colors.blue : Colors.grey[300]!,
+                          width: 2,
+                        ),
+                      ),
+                      child: Column(
+                        children: [
+                          if (_isScanning)
+                            const CircularProgressIndicator()
+                          else
+                            Icon(
+                              Icons.bluetooth_searching,
+                              size: 64,
+                              color: Colors.grey[600],
+                            ),
+                          const SizedBox(height: 16),
+                          Text(
+                            _isScanning
+                                ? 'Scanning for Teacher...'
+                                : 'Ready to Mark Attendance',
+                            style: TextStyle(
+                              fontSize: 20,
+                              fontWeight: FontWeight.bold,
+                              color:
+                                  _isScanning
+                                      ? Colors.blue[700]
+                                      : Colors.grey[700],
+                            ),
+                          ),
+                          const SizedBox(height: 8),
+                          Text(
+                            _isScanning
+                                ? 'Please wait, checking for teacher\'s signal.'
+                                : 'Tap the button below when teacher starts class session.',
+                            textAlign: TextAlign.center,
+                            style: TextStyle(
+                              fontSize: 14,
+                              color: Colors.grey[600],
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+
+                    const SizedBox(height: 24),
+
+                    // Control Button
+                    SizedBox(
+                      width: double.infinity,
+                      child: ElevatedButton.icon(
+                        onPressed:
+                            _isScanning
+                                ? _stopScanning
+                                : _startScanningForAttendance,
+                        icon: Icon(
+                          _isScanning ? Icons.stop : Icons.bluetooth_searching,
+                        ),
+                        label: Text(
+                          _isScanning
+                              ? 'Stop Scanning'
+                              : 'Scan & Mark Attendance',
+                          style: const TextStyle(fontSize: 16),
+                        ),
+                        style: ElevatedButton.styleFrom(
+                          backgroundColor:
+                              _isScanning ? Colors.red : Colors.green,
+                          foregroundColor: Colors.white,
+                          padding: const EdgeInsets.symmetric(vertical: 16),
+                        ),
+                      ),
+                    ),
+
+                    const SizedBox(height: 24),
+
+                    // Instructions Card
+                    Container(
+                      padding: const EdgeInsets.all(16),
+                      decoration: BoxDecoration(
+                        color: Colors.blue[50],
+                        borderRadius: BorderRadius.circular(12),
+                        border: Border.all(color: Colors.blue[200]!),
+                      ),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Row(
+                            children: [
+                              Icon(Icons.info_outline, color: Colors.blue[700]),
+                              const SizedBox(width: 8),
+                              Text(
+                                'How it works',
+                                style: TextStyle(
+                                  fontSize: 16,
+                                  fontWeight: FontWeight.bold,
+                                  color: Colors.blue[700],
+                                ),
+                              ),
+                            ],
+                          ),
+                          const SizedBox(height: 12),
+                          _buildInstructionStep(
+                            '1',
+                            'Wait for teacher to start class session',
+                          ),
+                          _buildInstructionStep(
+                            '2',
+                            'Tap "Scan & Mark Attendance" button',
+                          ),
+                          _buildInstructionStep(
+                            '3',
+                            'Your phone will find the teacher automatically',
+                          ),
+                          _buildInstructionStep(
+                            '4',
+                            'Success screen will appear',
+                          ),
+                        ],
+                      ),
+                    ),
+                  ],
+                ),
               ),
-            ),
     );
   }
 
@@ -424,14 +464,10 @@ class _StudentBroadcastScreenState extends State<StudentBroadcastScreen> {
           ),
           const SizedBox(width: 12),
           Expanded(
-            child: Text(
-              instruction,
-              style: const TextStyle(fontSize: 14),
-            ),
+            child: Text(instruction, style: const TextStyle(fontSize: 14)),
           ),
         ],
       ),
     );
   }
 }
-

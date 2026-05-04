@@ -16,7 +16,7 @@ class _BrowseClassesScreenState extends State<BrowseClassesScreen> {
   final ClassService _classService = ClassService();
   final FirebaseFirestore _firestore = FirebaseFirestore.instance;
   final TextEditingController _codeController = TextEditingController();
-  
+
   List<ClassModel> _openClasses = [];
   Set<String> _enrolledClassIds = {};
   bool _isLoading = true;
@@ -40,14 +40,16 @@ class _BrowseClassesScreenState extends State<BrowseClassesScreen> {
       final user = FirebaseAuth.instance.currentUser;
       if (user != null) {
         debugPrint('Loading classes for student: ${user.uid}');
-        
+
         // Get open classes
         final openClasses = await _classService.getOpenClasses();
         debugPrint('Found ${openClasses.length} open classes');
         for (var cls in openClasses) {
-          debugPrint('Open class: ${cls.className} (${cls.id}) - Enrollment: ${cls.isEnrollmentOpen}');
+          debugPrint(
+            'Open class: ${cls.className} (${cls.id}) - Enrollment: ${cls.isEnrollmentOpen}',
+          );
         }
-        
+
         // Get student's enrolled classes
         final enrolledClasses = await _classService.getStudentClasses(user.uid);
         final enrolledIds = enrolledClasses.map((c) => c.id).toSet();
@@ -95,7 +97,8 @@ class _BrowseClassesScreenState extends State<BrowseClassesScreen> {
       debugPrint('Enrolling with code: $code for user: ${user.uid}');
 
       // Get student profile
-      final studentDoc = await _firestore.collection('students').doc(user.uid).get();
+      final studentDoc =
+          await _firestore.collection('students').doc(user.uid).get();
       if (!studentDoc.exists) throw Exception('Student profile not found');
 
       final student = StudentProfile.fromMap(studentDoc.data()!);
@@ -142,13 +145,13 @@ class _BrowseClassesScreenState extends State<BrowseClassesScreen> {
   Future<void> _enrollInClass(ClassModel classModel) async {
     // Show dialog to ask for enrollment code
     String? code;
-    
+
     final result = await showDialog<bool>(
       context: context,
       barrierDismissible: false,
       builder: (dialogContext) {
         final codeController = TextEditingController();
-        
+
         return AlertDialog(
           title: const Text('Enter Enrollment Code'),
           content: Column(
@@ -249,14 +252,15 @@ class _BrowseClassesScreenState extends State<BrowseClassesScreen> {
 
   Future<void> _performEnrollment(ClassModel classModel) async {
     if (!mounted) return;
-    
+
     setState(() => _isEnrolling = true);
-    
+
     try {
       final user = FirebaseAuth.instance.currentUser;
       if (user == null) throw Exception('User not logged in');
 
-      final studentDoc = await _firestore.collection('students').doc(user.uid).get();
+      final studentDoc =
+          await _firestore.collection('students').doc(user.uid).get();
       if (!studentDoc.exists) throw Exception('Student profile not found');
 
       final student = StudentProfile.fromMap(studentDoc.data()!);
@@ -270,24 +274,23 @@ class _BrowseClassesScreenState extends State<BrowseClassesScreen> {
       );
 
       if (!mounted) return;
-      
+
       setState(() => _isEnrolling = false);
-        
+
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
           content: Text('Successfully enrolled in ${classModel.className}!'),
           backgroundColor: Colors.green,
         ),
       );
-      
+
       // Reload classes
       _loadClasses();
-      
     } catch (e) {
       if (!mounted) return;
-      
+
       setState(() => _isEnrolling = false);
-      
+
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
           content: Text(e.toString().replaceAll('Exception: ', '')),
@@ -302,8 +305,10 @@ class _BrowseClassesScreenState extends State<BrowseClassesScreen> {
     try {
       // Check all classes without any filter
       final allClassesSnapshot = await _firestore.collection('classes').get();
-      debugPrint('Total classes in Firestore: ${allClassesSnapshot.docs.length}');
-      
+      debugPrint(
+        'Total classes in Firestore: ${allClassesSnapshot.docs.length}',
+      );
+
       for (var doc in allClassesSnapshot.docs) {
         final data = doc.data();
         debugPrint('---');
@@ -311,31 +316,38 @@ class _BrowseClassesScreenState extends State<BrowseClassesScreen> {
         debugPrint('Class Name: ${data['className']}');
         debugPrint('Course Code: ${data['courseCode']}');
         debugPrint('Enrollment Code: ${data['enrollmentCode']}');
-        debugPrint('isEnrollmentOpen: ${data['isEnrollmentOpen']} (type: ${data['isEnrollmentOpen'].runtimeType})');
+        debugPrint(
+          'isEnrollmentOpen: ${data['isEnrollmentOpen']} (type: ${data['isEnrollmentOpen'].runtimeType})',
+        );
         debugPrint('teacherId: ${data['teacherId']}');
         debugPrint('createdAt: ${data['createdAt']}');
       }
-      
+
       // Check classes with isEnrollmentOpen = true
-      final openClassesSnapshot = await _firestore
-          .collection('classes')
-          .where('isEnrollmentOpen', isEqualTo: true)
-          .get();
+      final openClassesSnapshot =
+          await _firestore
+              .collection('classes')
+              .where('isEnrollmentOpen', isEqualTo: true)
+              .get();
       debugPrint('---');
-      debugPrint('Classes with isEnrollmentOpen==true: ${openClassesSnapshot.docs.length}');
-      
+      debugPrint(
+        'Classes with isEnrollmentOpen==true: ${openClassesSnapshot.docs.length}',
+      );
+
       // Check current user
       final user = FirebaseAuth.instance.currentUser;
       debugPrint('---');
       debugPrint('Current user ID: ${user?.uid}');
       debugPrint('Current user email: ${user?.email}');
-      
+
       debugPrint('=== END DIAGNOSTIC ===');
-      
+
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
-            content: Text('Found ${allClassesSnapshot.docs.length} total classes, ${openClassesSnapshot.docs.length} open. Check console.'),
+            content: Text(
+              'Found ${allClassesSnapshot.docs.length} total classes, ${openClassesSnapshot.docs.length} open. Check console.',
+            ),
             backgroundColor: Colors.blue,
             duration: const Duration(seconds: 5),
           ),
@@ -379,7 +391,7 @@ class _BrowseClassesScreenState extends State<BrowseClassesScreen> {
                 const SnackBar(content: Text('Fixing existing classes...')),
               );
               await _classService.fixExistingClasses();
-              
+
               messenger.showSnackBar(
                 const SnackBar(
                   content: Text('Classes fixed! Refreshing...'),
@@ -442,7 +454,13 @@ class _BrowseClassesScreenState extends State<BrowseClassesScreen> {
                         ),
                         textCapitalization: TextCapitalization.characters,
                         maxLength: 6,
-                        buildCounter: (context, {required currentLength, required isFocused, maxLength}) => null,
+                        buildCounter:
+                            (
+                              context, {
+                              required currentLength,
+                              required isFocused,
+                              maxLength,
+                            }) => null,
                       ),
                     ),
                     const SizedBox(width: 12),
@@ -456,16 +474,19 @@ class _BrowseClassesScreenState extends State<BrowseClassesScreen> {
                           vertical: 16,
                         ),
                       ),
-                      child: _isEnrolling
-                          ? const SizedBox(
-                              width: 20,
-                              height: 20,
-                              child: CircularProgressIndicator(
-                                strokeWidth: 2,
-                                valueColor: AlwaysStoppedAnimation<Color>(Colors.white),
-                              ),
-                            )
-                          : const Text('Join'),
+                      child:
+                          _isEnrolling
+                              ? const SizedBox(
+                                width: 20,
+                                height: 20,
+                                child: CircularProgressIndicator(
+                                  strokeWidth: 2,
+                                  valueColor: AlwaysStoppedAnimation<Color>(
+                                    Colors.white,
+                                  ),
+                                ),
+                              )
+                              : const Text('Join'),
                     ),
                   ],
                 ),
@@ -482,10 +503,7 @@ class _BrowseClassesScreenState extends State<BrowseClassesScreen> {
                 const SizedBox(width: 8),
                 const Text(
                   'Available Classes',
-                  style: TextStyle(
-                    fontSize: 16,
-                    fontWeight: FontWeight.bold,
-                  ),
+                  style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold),
                 ),
               ],
             ),
@@ -494,39 +512,48 @@ class _BrowseClassesScreenState extends State<BrowseClassesScreen> {
           const SizedBox(height: 12),
 
           Expanded(
-            child: _isLoading
-                ? const Center(child: CircularProgressIndicator())
-                : _openClasses.isEmpty
+            child:
+                _isLoading
+                    ? const Center(child: CircularProgressIndicator())
+                    : _openClasses.isEmpty
                     ? Center(
-                        child: Column(
-                          mainAxisAlignment: MainAxisAlignment.center,
-                          children: [
-                            Icon(Icons.class_, size: 80, color: Colors.grey[400]),
-                            const SizedBox(height: 16),
-                            Text(
-                              'No classes available',
-                              style: TextStyle(fontSize: 16, color: Colors.grey[600]),
+                      child: Column(
+                        mainAxisAlignment: MainAxisAlignment.center,
+                        children: [
+                          Icon(Icons.class_, size: 80, color: Colors.grey[400]),
+                          const SizedBox(height: 16),
+                          Text(
+                            'No classes available',
+                            style: TextStyle(
+                              fontSize: 16,
+                              color: Colors.grey[600],
                             ),
-                            const SizedBox(height: 8),
-                            Text(
-                              'Use enrollment code to join a class',
-                              style: TextStyle(fontSize: 14, color: Colors.grey[500]),
+                          ),
+                          const SizedBox(height: 8),
+                          Text(
+                            'Use enrollment code to join a class',
+                            style: TextStyle(
+                              fontSize: 14,
+                              color: Colors.grey[500],
                             ),
-                          ],
-                        ),
-                      )
-                    : RefreshIndicator(
-                        onRefresh: _loadClasses,
-                        child: ListView.builder(
-                          padding: const EdgeInsets.symmetric(horizontal: 16),
-                          itemCount: _openClasses.length,
-                          itemBuilder: (context, index) {
-                            final classModel = _openClasses[index];
-                            final isEnrolled = _enrolledClassIds.contains(classModel.id);
-                            return _buildClassCard(classModel, isEnrolled);
-                          },
-                        ),
+                          ),
+                        ],
                       ),
+                    )
+                    : RefreshIndicator(
+                      onRefresh: _loadClasses,
+                      child: ListView.builder(
+                        padding: const EdgeInsets.symmetric(horizontal: 16),
+                        itemCount: _openClasses.length,
+                        itemBuilder: (context, index) {
+                          final classModel = _openClasses[index];
+                          final isEnrolled = _enrolledClassIds.contains(
+                            classModel.id,
+                          );
+                          return _buildClassCard(classModel, isEnrolled);
+                        },
+                      ),
+                    ),
           ),
         ],
       ),
@@ -557,17 +584,17 @@ class _BrowseClassesScreenState extends State<BrowseClassesScreen> {
                       const SizedBox(height: 4),
                       Text(
                         '${classModel.courseCode} • ${classModel.section}',
-                        style: TextStyle(
-                          fontSize: 14,
-                          color: Colors.grey[600],
-                        ),
+                        style: TextStyle(fontSize: 14, color: Colors.grey[600]),
                       ),
                     ],
                   ),
                 ),
                 if (isEnrolled)
                   Container(
-                    padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 12,
+                      vertical: 6,
+                    ),
                     decoration: BoxDecoration(
                       color: Colors.green[100],
                       borderRadius: BorderRadius.circular(20),
@@ -617,7 +644,8 @@ class _BrowseClassesScreenState extends State<BrowseClassesScreen> {
               SizedBox(
                 width: double.infinity,
                 child: ElevatedButton.icon(
-                  onPressed: _isEnrolling ? null : () => _enrollInClass(classModel),
+                  onPressed:
+                      _isEnrolling ? null : () => _enrollInClass(classModel),
                   icon: const Icon(Icons.add, size: 18),
                   label: const Text('Enroll'),
                   style: ElevatedButton.styleFrom(

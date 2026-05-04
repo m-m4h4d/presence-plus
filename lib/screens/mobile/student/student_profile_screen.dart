@@ -19,12 +19,12 @@ class _StudentProfileScreenState extends State<StudentProfileScreen> {
   final _rollNumberController = TextEditingController();
   final _emailController = TextEditingController();
   final _deviceNameController = TextEditingController();
-  
+
   bool _isLoading = true;
   bool _isEditing = false;
   bool _isSaving = false;
   bool _isUploadingImage = false;
-  
+
   StudentProfile? _profile;
   String? _profileImageUrl;
   File? _selectedImage;
@@ -50,10 +50,11 @@ class _StudentProfileScreenState extends State<StudentProfileScreen> {
       final user = FirebaseAuth.instance.currentUser;
       if (user == null) return;
 
-      final doc = await FirebaseFirestore.instance
-          .collection('students')
-          .doc(user.uid)
-          .get();
+      final doc =
+          await FirebaseFirestore.instance
+              .collection('students')
+              .doc(user.uid)
+              .get();
 
       if (doc.exists) {
         final profile = StudentProfile.fromMap(doc.data()!);
@@ -70,9 +71,9 @@ class _StudentProfileScreenState extends State<StudentProfileScreen> {
     } catch (e) {
       setState(() => _isLoading = false);
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('Error loading profile: $e')),
-        );
+        ScaffoldMessenger.of(
+          context,
+        ).showSnackBar(SnackBar(content: Text('Error loading profile: $e')));
       }
     }
   }
@@ -95,9 +96,9 @@ class _StudentProfileScreenState extends State<StudentProfileScreen> {
       }
     } catch (e) {
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('Error picking image: $e')),
-        );
+        ScaffoldMessenger.of(
+          context,
+        ).showSnackBar(SnackBar(content: Text('Error picking image: $e')));
       }
     }
   }
@@ -164,11 +165,11 @@ class _StudentProfileScreenState extends State<StudentProfileScreen> {
           .collection('students')
           .doc(user.uid)
           .update({
-        'name': _nameController.text.trim(),
-        'rollNumber': _rollNumberController.text.trim(),
-        'email': _emailController.text.trim(),
-        'bluetoothDeviceId': _deviceNameController.text.trim(),
-      });
+            'name': _nameController.text.trim(),
+            'rollNumber': _rollNumberController.text.trim(),
+            'email': _emailController.text.trim(),
+            'bluetoothDeviceId': _deviceNameController.text.trim(),
+          });
 
       setState(() {
         _isEditing = false;
@@ -214,268 +215,285 @@ class _StudentProfileScreenState extends State<StudentProfileScreen> {
             ),
         ],
       ),
-      body: _isLoading
-          ? const Center(child: CircularProgressIndicator())
-          : SingleChildScrollView(
-              padding: const EdgeInsets.all(16),
-              child: Form(
-                key: _formKey,
-                child: Column(
-                  children: [
-                    // Profile Picture Section
-                    Stack(
-                      children: [
-                        CircleAvatar(
-                          radius: 60,
-                          backgroundColor: Colors.indigo[100],
-                          backgroundImage: _selectedImage != null
-                              ? FileImage(_selectedImage!)
-                              : (_profileImageUrl != null
-                                  ? NetworkImage(_profileImageUrl!)
-                                  : null) as ImageProvider?,
-                          child: _profileImageUrl == null && _selectedImage == null
-                              ? Text(
-                                  _nameController.text.isNotEmpty
-                                      ? _nameController.text[0].toUpperCase()
-                                      : 'S',
-                                  style: TextStyle(
-                                    fontSize: 48,
-                                    fontWeight: FontWeight.bold,
-                                    color: Colors.indigo[600],
-                                  ),
-                                )
-                              : null,
-                        ),
-                        if (_isUploadingImage)
-                          Positioned.fill(
-                            child: Container(
-                              decoration: BoxDecoration(
-                                color: Colors.black54,
-                                shape: BoxShape.circle,
-                              ),
-                              child: const Center(
-                                child: CircularProgressIndicator(
-                                  color: Colors.white,
-                                ),
-                              ),
-                            ),
-                          ),
-                        Positioned(
-                          bottom: 0,
-                          right: 0,
-                          child: CircleAvatar(
-                            radius: 18,
-                            backgroundColor: Colors.indigo[600],
-                            child: IconButton(
-                              icon: const Icon(Icons.camera_alt, size: 18),
-                              color: Colors.white,
-                              onPressed: _isUploadingImage ? null : _pickImage,
-                              padding: EdgeInsets.zero,
-                            ),
-                          ),
-                        ),
-                      ],
-                    ),
-
-                    const SizedBox(height: 24),
-
-                    // Info Card
-                    Card(
-                      elevation: 2,
-                      child: Padding(
-                        padding: const EdgeInsets.all(16),
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Text(
-                              'Personal Information',
-                              style: TextStyle(
-                                fontSize: 18,
-                                fontWeight: FontWeight.bold,
-                                color: Colors.indigo[600],
-                              ),
-                            ),
-                            const SizedBox(height: 16),
-
-                            // Name Field
-                            TextFormField(
-                              controller: _nameController,
-                              enabled: _isEditing,
-                              decoration: InputDecoration(
-                                labelText: 'Full Name',
-                                prefixIcon: const Icon(Icons.person),
-                                border: OutlineInputBorder(
-                                  borderRadius: BorderRadius.circular(8),
-                                ),
-                                filled: !_isEditing,
-                                fillColor: _isEditing ? null : Colors.grey[100],
-                              ),
-                              validator: (value) {
-                                if (value == null || value.isEmpty) {
-                                  return 'Please enter your name';
-                                }
-                                return null;
-                              },
-                            ),
-
-                            const SizedBox(height: 16),
-
-                            // Roll Number Field
-                            TextFormField(
-                              controller: _rollNumberController,
-                              enabled: _isEditing,
-                              decoration: InputDecoration(
-                                labelText: 'Roll Number',
-                                prefixIcon: const Icon(Icons.badge),
-                                border: OutlineInputBorder(
-                                  borderRadius: BorderRadius.circular(8),
-                                ),
-                                filled: !_isEditing,
-                                fillColor: _isEditing ? null : Colors.grey[100],
-                              ),
-                              validator: (value) {
-                                if (value == null || value.isEmpty) {
-                                  return 'Please enter your roll number';
-                                }
-                                return null;
-                              },
-                            ),
-
-                            const SizedBox(height: 16),
-
-                            // Email Field
-                            TextFormField(
-                              controller: _emailController,
-                              enabled: false, // Email cannot be changed
-                              decoration: InputDecoration(
-                                labelText: 'Email',
-                                prefixIcon: const Icon(Icons.email),
-                                border: OutlineInputBorder(
-                                  borderRadius: BorderRadius.circular(8),
-                                ),
-                                filled: true,
-                                fillColor: Colors.grey[100],
-                                helperText: 'Email cannot be changed',
-                              ),
-                            ),
-
-                            const SizedBox(height: 16),
-
-                            // Bluetooth Device Name Field
-                            TextFormField(
-                              controller: _deviceNameController,
-                              enabled: _isEditing,
-                              decoration: InputDecoration(
-                                labelText: 'Bluetooth Device Name',
-                                prefixIcon: const Icon(Icons.bluetooth),
-                                border: OutlineInputBorder(
-                                  borderRadius: BorderRadius.circular(8),
-                                ),
-                                filled: !_isEditing,
-                                fillColor: _isEditing ? null : Colors.grey[100],
-                                helperText: _isEditing 
-                                    ? 'Your phone\'s Bluetooth name (Settings > Bluetooth)'
-                                    : null,
-                                helperMaxLines: 2,
-                              ),
-                              validator: (value) {
-                                if (value == null || value.isEmpty) {
-                                  return 'Please enter your device Bluetooth name';
-                                }
-                                return null;
-                              },
-                            ),
-                          ],
-                        ),
-                      ),
-                    ),
-
-                    const SizedBox(height: 16),
-
-                    // Account Info Card
-                    Card(
-                      elevation: 2,
-                      child: Padding(
-                        padding: const EdgeInsets.all(16),
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Text(
-                              'Account Information',
-                              style: TextStyle(
-                                fontSize: 18,
-                                fontWeight: FontWeight.bold,
-                                color: Colors.indigo[600],
-                              ),
-                            ),
-                            const SizedBox(height: 16),
-                            _buildInfoRow(
-                              Icons.calendar_today,
-                              'Member Since',
-                              _profile?.createdAt != null
-                                  ? '${_profile!.createdAt.day}/${_profile!.createdAt.month}/${_profile!.createdAt.year}'
-                                  : 'N/A',
-                            ),
-                            const Divider(),
-                            _buildInfoRow(
-                              Icons.verified_user,
-                              'Account Status',
-                              'Active',
-                            ),
-                          ],
-                        ),
-                      ),
-                    ),
-
-                    const SizedBox(height: 24),
-
-                    // Action Buttons
-                    if (_isEditing)
-                      Row(
+      body:
+          _isLoading
+              ? const Center(child: CircularProgressIndicator())
+              : SingleChildScrollView(
+                padding: const EdgeInsets.all(16),
+                child: Form(
+                  key: _formKey,
+                  child: Column(
+                    children: [
+                      // Profile Picture Section
+                      Stack(
                         children: [
-                          Expanded(
-                            child: OutlinedButton(
-                              onPressed: _isSaving
-                                  ? null
-                                  : () {
-                                      setState(() {
-                                        _isEditing = false;
-                                        _loadProfile();
-                                      });
-                                    },
-                              style: OutlinedButton.styleFrom(
-                                padding: const EdgeInsets.symmetric(vertical: 14),
-                              ),
-                              child: const Text('Cancel'),
-                            ),
-                          ),
-                          const SizedBox(width: 16),
-                          Expanded(
-                            child: ElevatedButton(
-                              onPressed: _isSaving ? null : _saveProfile,
-                              style: ElevatedButton.styleFrom(
-                                backgroundColor: Colors.indigo[600],
-                                foregroundColor: Colors.white,
-                                padding: const EdgeInsets.symmetric(vertical: 14),
-                              ),
-                              child: _isSaving
-                                  ? const SizedBox(
-                                      height: 20,
-                                      width: 20,
-                                      child: CircularProgressIndicator(
-                                        strokeWidth: 2,
-                                        color: Colors.white,
+                          CircleAvatar(
+                            radius: 60,
+                            backgroundColor: Colors.indigo[100],
+                            backgroundImage:
+                                _selectedImage != null
+                                    ? FileImage(_selectedImage!)
+                                    : (_profileImageUrl != null
+                                            ? NetworkImage(_profileImageUrl!)
+                                            : null)
+                                        as ImageProvider?,
+                            child:
+                                _profileImageUrl == null &&
+                                        _selectedImage == null
+                                    ? Text(
+                                      _nameController.text.isNotEmpty
+                                          ? _nameController.text[0]
+                                              .toUpperCase()
+                                          : 'S',
+                                      style: TextStyle(
+                                        fontSize: 48,
+                                        fontWeight: FontWeight.bold,
+                                        color: Colors.indigo[600],
                                       ),
                                     )
-                                  : const Text('Save Changes'),
+                                    : null,
+                          ),
+                          if (_isUploadingImage)
+                            Positioned.fill(
+                              child: Container(
+                                decoration: BoxDecoration(
+                                  color: Colors.black54,
+                                  shape: BoxShape.circle,
+                                ),
+                                child: const Center(
+                                  child: CircularProgressIndicator(
+                                    color: Colors.white,
+                                  ),
+                                ),
+                              ),
+                            ),
+                          Positioned(
+                            bottom: 0,
+                            right: 0,
+                            child: CircleAvatar(
+                              radius: 18,
+                              backgroundColor: Colors.indigo[600],
+                              child: IconButton(
+                                icon: const Icon(Icons.camera_alt, size: 18),
+                                color: Colors.white,
+                                onPressed:
+                                    _isUploadingImage ? null : _pickImage,
+                                padding: EdgeInsets.zero,
+                              ),
                             ),
                           ),
                         ],
                       ),
-                  ],
+
+                      const SizedBox(height: 24),
+
+                      // Info Card
+                      Card(
+                        elevation: 2,
+                        child: Padding(
+                          padding: const EdgeInsets.all(16),
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(
+                                'Personal Information',
+                                style: TextStyle(
+                                  fontSize: 18,
+                                  fontWeight: FontWeight.bold,
+                                  color: Colors.indigo[600],
+                                ),
+                              ),
+                              const SizedBox(height: 16),
+
+                              // Name Field
+                              TextFormField(
+                                controller: _nameController,
+                                enabled: _isEditing,
+                                decoration: InputDecoration(
+                                  labelText: 'Full Name',
+                                  prefixIcon: const Icon(Icons.person),
+                                  border: OutlineInputBorder(
+                                    borderRadius: BorderRadius.circular(8),
+                                  ),
+                                  filled: !_isEditing,
+                                  fillColor:
+                                      _isEditing ? null : Colors.grey[100],
+                                ),
+                                validator: (value) {
+                                  if (value == null || value.isEmpty) {
+                                    return 'Please enter your name';
+                                  }
+                                  return null;
+                                },
+                              ),
+
+                              const SizedBox(height: 16),
+
+                              // Roll Number Field
+                              TextFormField(
+                                controller: _rollNumberController,
+                                enabled: _isEditing,
+                                decoration: InputDecoration(
+                                  labelText: 'Roll Number',
+                                  prefixIcon: const Icon(Icons.badge),
+                                  border: OutlineInputBorder(
+                                    borderRadius: BorderRadius.circular(8),
+                                  ),
+                                  filled: !_isEditing,
+                                  fillColor:
+                                      _isEditing ? null : Colors.grey[100],
+                                ),
+                                validator: (value) {
+                                  if (value == null || value.isEmpty) {
+                                    return 'Please enter your roll number';
+                                  }
+                                  return null;
+                                },
+                              ),
+
+                              const SizedBox(height: 16),
+
+                              // Email Field
+                              TextFormField(
+                                controller: _emailController,
+                                enabled: false, // Email cannot be changed
+                                decoration: InputDecoration(
+                                  labelText: 'Email',
+                                  prefixIcon: const Icon(Icons.email),
+                                  border: OutlineInputBorder(
+                                    borderRadius: BorderRadius.circular(8),
+                                  ),
+                                  filled: true,
+                                  fillColor: Colors.grey[100],
+                                  helperText: 'Email cannot be changed',
+                                ),
+                              ),
+
+                              const SizedBox(height: 16),
+
+                              // Bluetooth Device Name Field
+                              TextFormField(
+                                controller: _deviceNameController,
+                                enabled: _isEditing,
+                                decoration: InputDecoration(
+                                  labelText: 'Bluetooth Device Name',
+                                  prefixIcon: const Icon(Icons.bluetooth),
+                                  border: OutlineInputBorder(
+                                    borderRadius: BorderRadius.circular(8),
+                                  ),
+                                  filled: !_isEditing,
+                                  fillColor:
+                                      _isEditing ? null : Colors.grey[100],
+                                  helperText:
+                                      _isEditing
+                                          ? 'Your phone\'s Bluetooth name (Settings > Bluetooth)'
+                                          : null,
+                                  helperMaxLines: 2,
+                                ),
+                                validator: (value) {
+                                  if (value == null || value.isEmpty) {
+                                    return 'Please enter your device Bluetooth name';
+                                  }
+                                  return null;
+                                },
+                              ),
+                            ],
+                          ),
+                        ),
+                      ),
+
+                      const SizedBox(height: 16),
+
+                      // Account Info Card
+                      Card(
+                        elevation: 2,
+                        child: Padding(
+                          padding: const EdgeInsets.all(16),
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(
+                                'Account Information',
+                                style: TextStyle(
+                                  fontSize: 18,
+                                  fontWeight: FontWeight.bold,
+                                  color: Colors.indigo[600],
+                                ),
+                              ),
+                              const SizedBox(height: 16),
+                              _buildInfoRow(
+                                Icons.calendar_today,
+                                'Member Since',
+                                _profile?.createdAt != null
+                                    ? '${_profile!.createdAt.day}/${_profile!.createdAt.month}/${_profile!.createdAt.year}'
+                                    : 'N/A',
+                              ),
+                              const Divider(),
+                              _buildInfoRow(
+                                Icons.verified_user,
+                                'Account Status',
+                                'Active',
+                              ),
+                            ],
+                          ),
+                        ),
+                      ),
+
+                      const SizedBox(height: 24),
+
+                      // Action Buttons
+                      if (_isEditing)
+                        Row(
+                          children: [
+                            Expanded(
+                              child: OutlinedButton(
+                                onPressed:
+                                    _isSaving
+                                        ? null
+                                        : () {
+                                          setState(() {
+                                            _isEditing = false;
+                                            _loadProfile();
+                                          });
+                                        },
+                                style: OutlinedButton.styleFrom(
+                                  padding: const EdgeInsets.symmetric(
+                                    vertical: 14,
+                                  ),
+                                ),
+                                child: const Text('Cancel'),
+                              ),
+                            ),
+                            const SizedBox(width: 16),
+                            Expanded(
+                              child: ElevatedButton(
+                                onPressed: _isSaving ? null : _saveProfile,
+                                style: ElevatedButton.styleFrom(
+                                  backgroundColor: Colors.indigo[600],
+                                  foregroundColor: Colors.white,
+                                  padding: const EdgeInsets.symmetric(
+                                    vertical: 14,
+                                  ),
+                                ),
+                                child:
+                                    _isSaving
+                                        ? const SizedBox(
+                                          height: 20,
+                                          width: 20,
+                                          child: CircularProgressIndicator(
+                                            strokeWidth: 2,
+                                            color: Colors.white,
+                                          ),
+                                        )
+                                        : const Text('Save Changes'),
+                              ),
+                            ),
+                          ],
+                        ),
+                    ],
+                  ),
                 ),
               ),
-            ),
     );
   }
 
@@ -492,10 +510,7 @@ class _StudentProfileScreenState extends State<StudentProfileScreen> {
               children: [
                 Text(
                   label,
-                  style: TextStyle(
-                    fontSize: 12,
-                    color: Colors.grey[600],
-                  ),
+                  style: TextStyle(fontSize: 12, color: Colors.grey[600]),
                 ),
                 const SizedBox(height: 2),
                 Text(

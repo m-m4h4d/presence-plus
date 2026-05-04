@@ -126,14 +126,15 @@ class _TakeAttendanceScreenState extends State<TakeAttendanceScreen> {
         .collection('records')
         .snapshots()
         .listen((snapshot) {
-      final records = snapshot.docs
-          .map((doc) => AttendanceRecordV2.fromMap(doc.data(), doc.id))
-          .toList();
-      
-      setState(() {
-        _attendanceRecords = records;
-      });
-    });
+          final records =
+              snapshot.docs
+                  .map((doc) => AttendanceRecordV2.fromMap(doc.data(), doc.id))
+                  .toList();
+
+          setState(() {
+            _attendanceRecords = records;
+          });
+        });
   }
 
   Future<void> _startBroadcastingSession() async {
@@ -167,13 +168,15 @@ class _TakeAttendanceScreenState extends State<TakeAttendanceScreen> {
     }
 
     final success = await _broadcastService.startBroadcasting(_sessionUuid!);
-    
+
     if (success) {
       setState(() => _isBroadcasting = true);
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
           const SnackBar(
-            content: Text('Class Session Started! Students can now mark attendance.'),
+            content: Text(
+              'Class Session Started! Students can now mark attendance.',
+            ),
             backgroundColor: Colors.green,
             duration: Duration(seconds: 3),
           ),
@@ -404,7 +407,10 @@ class _TakeAttendanceScreenState extends State<TakeAttendanceScreen> {
                     '1',
                     'Tap "Start Class Session" below to broadcast the class signal',
                   ),
-                  _buildHelpStep('2', 'Tell students to tap "Scan & Mark Attendance" on their app'),
+                  _buildHelpStep(
+                    '2',
+                    'Tell students to tap "Scan & Mark Attendance" on their app',
+                  ),
                   _buildHelpStep(
                     '3',
                     'Watch as students automatically appear as "Present" here',
@@ -565,12 +571,19 @@ class _TakeAttendanceScreenState extends State<TakeAttendanceScreen> {
                     child: SizedBox(
                       width: double.infinity,
                       child: ElevatedButton.icon(
-                        onPressed: _isBroadcasting ? _stopBroadcastingSession : _startBroadcastingSession,
+                        onPressed:
+                            _isBroadcasting
+                                ? _stopBroadcastingSession
+                                : _startBroadcastingSession,
                         icon: Icon(
-                          _isBroadcasting ? Icons.stop : Icons.bluetooth_connected,
+                          _isBroadcasting
+                              ? Icons.stop
+                              : Icons.bluetooth_connected,
                         ),
                         label: Text(
-                          _isBroadcasting ? 'Stop Class Session' : 'Start Class Session',
+                          _isBroadcasting
+                              ? 'Stop Class Session'
+                              : 'Start Class Session',
                         ),
                         style: ElevatedButton.styleFrom(
                           backgroundColor:
@@ -583,8 +596,6 @@ class _TakeAttendanceScreenState extends State<TakeAttendanceScreen> {
                   ),
 
                   const SizedBox(height: 8),
-
-
 
                   // Student List Header
                   Padding(

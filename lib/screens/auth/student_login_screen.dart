@@ -47,10 +47,11 @@ class _StudentLoginScreenState extends State<StudentLoginScreen> {
       // Check if student profile exists
       final user = FirebaseAuth.instance.currentUser;
       if (user != null) {
-        final studentDoc = await FirebaseFirestore.instance
-            .collection('students')
-            .doc(user.uid)
-            .get();
+        final studentDoc =
+            await FirebaseFirestore.instance
+                .collection('students')
+                .doc(user.uid)
+                .get();
 
         if (!mounted) return;
         if (!studentDoc.exists) {
@@ -72,7 +73,8 @@ class _StudentLoginScreenState extends State<StudentLoginScreen> {
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
           content: Text(result['error']),
-          backgroundColor: result['wrongRole'] == true ? Colors.orange : Colors.red,
+          backgroundColor:
+              result['wrongRole'] == true ? Colors.orange : Colors.red,
           duration: const Duration(seconds: 4),
         ),
       );
@@ -174,7 +176,9 @@ class _StudentLoginScreenState extends State<StudentLoginScreen> {
                     prefixIcon: const Icon(Icons.lock),
                     suffixIcon: IconButton(
                       icon: Icon(
-                        _obscurePassword ? Icons.visibility : Icons.visibility_off,
+                        _obscurePassword
+                            ? Icons.visibility
+                            : Icons.visibility_off,
                       ),
                       onPressed: () {
                         setState(() => _obscurePassword = !_obscurePassword);
@@ -211,22 +215,23 @@ class _StudentLoginScreenState extends State<StudentLoginScreen> {
                         borderRadius: BorderRadius.circular(12),
                       ),
                     ),
-                    child: _isLoading
-                        ? const SizedBox(
-                            height: 20,
-                            width: 20,
-                            child: CircularProgressIndicator(
-                              strokeWidth: 2,
-                              color: Colors.white,
+                    child:
+                        _isLoading
+                            ? const SizedBox(
+                              height: 20,
+                              width: 20,
+                              child: CircularProgressIndicator(
+                                strokeWidth: 2,
+                                color: Colors.white,
+                              ),
+                            )
+                            : const Text(
+                              'Login',
+                              style: TextStyle(
+                                fontSize: 16,
+                                fontWeight: FontWeight.bold,
+                              ),
                             ),
-                          )
-                        : const Text(
-                            'Login',
-                            style: TextStyle(
-                              fontSize: 16,
-                              fontWeight: FontWeight.bold,
-                            ),
-                          ),
                   ),
                 ),
 

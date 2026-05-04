@@ -79,9 +79,7 @@ class TeacherBroadcastService {
       // Broadcast with device name included.
       // connectable: true is CRITICAL — it triggers the BLE scan response
       // which is what carries the device name to the scanning device.
-      final advertiseData = AdvertiseData(
-        includeDeviceName: true,
-      );
+      final advertiseData = AdvertiseData(includeDeviceName: true);
 
       final advertiseSettings = AdvertiseSettings(
         advertiseMode: AdvertiseMode.advertiseModeBalanced,

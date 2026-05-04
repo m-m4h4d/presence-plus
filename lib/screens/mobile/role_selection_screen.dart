@@ -98,11 +98,13 @@ class RoleSelectionScreen extends StatelessWidget {
                       title: 'Teacher',
                       icon: Icons.school,
                       color: Colors.blue[600]!,
-                      onTap: () => Navigator.push(
-                        context,
-                        MaterialPageRoute(
-                            builder: (_) => const TeacherLoginScreen()),
-                      ),
+                      onTap:
+                          () => Navigator.push(
+                            context,
+                            MaterialPageRoute(
+                              builder: (_) => const TeacherLoginScreen(),
+                            ),
+                          ),
                     ),
 
                     const SizedBox(width: 20),
@@ -113,11 +115,13 @@ class RoleSelectionScreen extends StatelessWidget {
                       title: 'Student',
                       icon: Icons.person,
                       color: Colors.indigo[600]!,
-                      onTap: () => Navigator.push(
-                        context,
-                        MaterialPageRoute(
-                            builder: (_) => const StudentLoginScreen()),
-                      ),
+                      onTap:
+                          () => Navigator.push(
+                            context,
+                            MaterialPageRoute(
+                              builder: (_) => const StudentLoginScreen(),
+                            ),
+                          ),
                     ),
                   ],
                 ),
@@ -169,16 +173,9 @@ class RoleSelectionScreen extends StatelessWidget {
                   offset: const Offset(0, 4),
                 ),
               ],
-              border: Border.all(
-                color: color.withValues(alpha: 0.3),
-                width: 2,
-              ),
+              border: Border.all(color: color.withValues(alpha: 0.3), width: 2),
             ),
-            child: Icon(
-              icon,
-              size: screenWidth * 0.12,
-              color: color,
-            ),
+            child: Icon(icon, size: screenWidth * 0.12, color: color),
           ),
           const SizedBox(height: 8),
           Text(

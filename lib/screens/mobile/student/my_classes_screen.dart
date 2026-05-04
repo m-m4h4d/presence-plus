@@ -4,6 +4,7 @@ import 'package:cloud_firestore/cloud_firestore.dart';
 import '../../../models/class_model.dart';
 import '../../../services/class_service.dart';
 import 'student_broadcast_screen.dart';
+
 class MyClassesScreen extends StatefulWidget {
   const MyClassesScreen({super.key});
 
@@ -29,14 +30,14 @@ class _MyClassesScreenState extends State<MyClassesScreen> {
       final user = FirebaseAuth.instance.currentUser;
       if (user != null) {
         final classes = await _classService.getStudentClasses(user.uid);
-        
+
         // Load attendance counts for each class
         final attendanceCounts = <String, int>{};
         for (final classModel in classes) {
           final count = await _getAttendanceCount(classModel.id, user.uid);
           attendanceCounts[classModel.id] = count;
         }
-        
+
         setState(() {
           _myClasses = classes;
           _attendanceCounts = attendanceCounts;
@@ -46,9 +47,9 @@ class _MyClassesScreenState extends State<MyClassesScreen> {
     } catch (e) {
       setState(() => _isLoading = false);
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('Error: $e')),
-        );
+        ScaffoldMessenger.of(
+          context,
+        ).showSnackBar(SnackBar(content: Text('Error: $e')));
       }
     }
   }
@@ -56,23 +57,25 @@ class _MyClassesScreenState extends State<MyClassesScreen> {
   Future<int> _getAttendanceCount(String classId, String studentId) async {
     try {
       // Get all attendance sessions for this class
-      final sessionsSnapshot = await FirebaseFirestore.instance
-          .collection('attendance_sessions')
-          .where('classId', isEqualTo: classId)
-          .where('status', isEqualTo: 'completed')
-          .get();
+      final sessionsSnapshot =
+          await FirebaseFirestore.instance
+              .collection('attendance_sessions')
+              .where('classId', isEqualTo: classId)
+              .where('status', isEqualTo: 'completed')
+              .get();
 
       int presentCount = 0;
 
       // For each session, check if student was marked present
       for (final sessionDoc in sessionsSnapshot.docs) {
-        final recordSnapshot = await FirebaseFirestore.instance
-            .collection('attendance_sessions')
-            .doc(sessionDoc.id)
-            .collection('records')
-            .where('studentId', isEqualTo: studentId)
-            .where('status', isEqualTo: 'present')
-            .get();
+        final recordSnapshot =
+            await FirebaseFirestore.instance
+                .collection('attendance_sessions')
+                .doc(sessionDoc.id)
+                .collection('records')
+                .where('studentId', isEqualTo: studentId)
+                .where('status', isEqualTo: 'present')
+                .get();
 
         if (recordSnapshot.docs.isNotEmpty) {
           presentCount++;
@@ -94,44 +97,45 @@ class _MyClassesScreenState extends State<MyClassesScreen> {
         backgroundColor: Colors.indigo[600],
         foregroundColor: Colors.white,
       ),
-      body: _isLoading
-          ? const Center(child: CircularProgressIndicator())
-          : _myClasses.isEmpty
+      body:
+          _isLoading
+              ? const Center(child: CircularProgressIndicator())
+              : _myClasses.isEmpty
               ? Center(
-                  child: Column(
-                    mainAxisAlignment: MainAxisAlignment.center,
-                    children: [
-                      Icon(Icons.class_, size: 80, color: Colors.grey[400]),
-                      const SizedBox(height: 16),
-                      Text(
-                        'No classes enrolled yet',
-                        style: TextStyle(fontSize: 16, color: Colors.grey[600]),
-                      ),
-                      const SizedBox(height: 8),
-                      Text(
-                        'Browse classes to enroll',
-                        style: TextStyle(fontSize: 14, color: Colors.grey[500]),
-                      ),
-                    ],
-                  ),
-                )
-              : RefreshIndicator(
-                  onRefresh: _loadClasses,
-                  child: ListView.builder(
-                    padding: const EdgeInsets.all(16),
-                    itemCount: _myClasses.length,
-                    itemBuilder: (context, index) {
-                      final classModel = _myClasses[index];
-                      return _buildClassCard(classModel);
-                    },
-                  ),
+                child: Column(
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  children: [
+                    Icon(Icons.class_, size: 80, color: Colors.grey[400]),
+                    const SizedBox(height: 16),
+                    Text(
+                      'No classes enrolled yet',
+                      style: TextStyle(fontSize: 16, color: Colors.grey[600]),
+                    ),
+                    const SizedBox(height: 8),
+                    Text(
+                      'Browse classes to enroll',
+                      style: TextStyle(fontSize: 14, color: Colors.grey[500]),
+                    ),
+                  ],
                 ),
+              )
+              : RefreshIndicator(
+                onRefresh: _loadClasses,
+                child: ListView.builder(
+                  padding: const EdgeInsets.all(16),
+                  itemCount: _myClasses.length,
+                  itemBuilder: (context, index) {
+                    final classModel = _myClasses[index];
+                    return _buildClassCard(classModel);
+                  },
+                ),
+              ),
     );
   }
 
   Widget _buildClassCard(ClassModel classModel) {
     final presentCount = _attendanceCounts[classModel.id] ?? 0;
-    
+
     return Card(
       margin: const EdgeInsets.only(bottom: 12),
       elevation: 2,
@@ -156,16 +160,16 @@ class _MyClassesScreenState extends State<MyClassesScreen> {
                       const SizedBox(height: 4),
                       Text(
                         '${classModel.courseCode} • ${classModel.section}',
-                        style: TextStyle(
-                          fontSize: 14,
-                          color: Colors.grey[600],
-                        ),
+                        style: TextStyle(fontSize: 14, color: Colors.grey[600]),
                       ),
                     ],
                   ),
                 ),
                 Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 12,
+                    vertical: 6,
+                  ),
                   decoration: BoxDecoration(
                     color: Colors.green[100],
                     borderRadius: BorderRadius.circular(20),
@@ -243,7 +247,8 @@ class _MyClassesScreenState extends State<MyClassesScreen> {
                   Navigator.push(
                     context,
                     MaterialPageRoute(
-                      builder: (_) => StudentBroadcastScreen(classModel: classModel),
+                      builder:
+                          (_) => StudentBroadcastScreen(classModel: classModel),
                     ),
                   );
                 },
