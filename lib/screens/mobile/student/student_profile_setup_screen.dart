@@ -57,7 +57,7 @@ class _StudentProfileSetupScreenState extends State<StudentProfileSetupScreen> {
     return Scaffold(
       appBar: AppBar(
         title: const Text('Complete Your Profile'),
-        backgroundColor: Colors.indigo[600],
+        backgroundColor: Colors.blue[600],
         foregroundColor: Colors.white,
         automaticallyImplyLeading: false,
       ),
@@ -68,7 +68,7 @@ class _StudentProfileSetupScreenState extends State<StudentProfileSetupScreen> {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              const Icon(Icons.person_add, size: 64, color: Colors.indigo),
+              const Icon(Icons.person_add, size: 64, color: Colors.blue),
               const SizedBox(height: 16),
               const Text(
                 'Please complete your profile to continue',
@@ -143,7 +143,7 @@ class _StudentProfileSetupScreenState extends State<StudentProfileSetupScreen> {
               ElevatedButton(
                 onPressed: _isLoading ? null : _saveProfile,
                 style: ElevatedButton.styleFrom(
-                  backgroundColor: Colors.indigo[600],
+                  backgroundColor: Colors.blue[600],
                   foregroundColor: Colors.white,
                   padding: const EdgeInsets.symmetric(vertical: 16),
                   shape: RoundedRectangleBorder(

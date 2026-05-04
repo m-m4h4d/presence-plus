@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:firebase_auth/firebase_auth.dart';
+import 'package:cloud_firestore/cloud_firestore.dart';
+import 'dart:convert';
 import '../../../services/auth_service.dart';
 import '../../../services/student_profile_service.dart';
 import '../../../services/class_service.dart';
@@ -101,33 +103,50 @@ class _StudentDashboardScreenState extends State<StudentDashboardScreen> {
           UserAccountsDrawerHeader(
             decoration: BoxDecoration(
               gradient: LinearGradient(
-                colors: [Colors.indigo[600]!, Colors.indigo[400]!],
+                colors: [Colors.blue[600]!, Colors.blue[400]!],
               ),
             ),
             margin: const EdgeInsets.only(bottom: 8),
             currentAccountPicture: Padding(
               padding: const EdgeInsets.only(bottom: 8),
-              child: CircleAvatar(
-                radius: 25,
-                backgroundColor: Colors.white,
-                backgroundImage:
-                    _profile?.profileImageUrl != null
-                        ? NetworkImage(_profile!.profileImageUrl!)
-                        : null,
-                child:
-                    _profile?.profileImageUrl == null
+              child: StreamBuilder<DocumentSnapshot>(
+                stream: user != null
+                    ? FirebaseFirestore.instance
+                        .collection('students')
+                        .doc(user.uid)
+                        .snapshots()
+                    : const Stream.empty(),
+                builder: (context, snapshot) {
+                  MemoryImage? avatarImage;
+                  if (snapshot.hasData && snapshot.data!.exists) {
+                    final base64Str = (snapshot.data!.data()
+                        as Map<String, dynamic>?)?['profileImageBase64'] as String?;
+                    if (base64Str != null && base64Str.isNotEmpty) {
+                      try {
+                        avatarImage = MemoryImage(base64Decode(base64Str));
+                      } catch (_) {}
+                    }
+                  }
+
+                  return CircleAvatar(
+                    radius: 25,
+                    backgroundColor: Colors.white,
+                    backgroundImage: avatarImage,
+                    child: avatarImage == null
                         ? Text(
-                          (_profile?.name.isNotEmpty == true
-                                  ? _profile!.name[0]
-                                  : user?.email?[0] ?? 'S')
-                              .toUpperCase(),
-                          style: TextStyle(
-                            fontSize: 22,
-                            fontWeight: FontWeight.bold,
-                            color: Colors.indigo[600],
-                          ),
-                        )
+                            (_profile?.name.isNotEmpty == true
+                                    ? _profile!.name[0]
+                                    : user?.email?[0] ?? 'S')
+                                .toUpperCase(),
+                            style: TextStyle(
+                              fontSize: 22,
+                              fontWeight: FontWeight.bold,
+                              color: Colors.blue[600],
+                            ),
+                          )
                         : null,
+                  );
+                },
               ),
             ),
             accountName: Text(
@@ -147,7 +166,7 @@ class _StudentDashboardScreenState extends State<StudentDashboardScreen> {
             ),
           ),
           ListTile(
-            leading: Icon(Icons.dashboard, color: Colors.indigo[600]),
+            leading: Icon(Icons.dashboard, color: Colors.blue[600]),
             title: const Text('Dashboard'),
             onTap: () {
               Navigator.pop(context);
@@ -155,7 +174,7 @@ class _StudentDashboardScreenState extends State<StudentDashboardScreen> {
           ),
           const Divider(),
           ListTile(
-            leading: Icon(Icons.class_, color: Colors.indigo[600]),
+            leading: Icon(Icons.class_, color: Colors.blue[600]),
             title: const Text('My Classes'),
             subtitle: const Text('View enrolled classes'),
             onTap: () {
@@ -320,11 +339,12 @@ class _StudentDashboardScreenState extends State<StudentDashboardScreen> {
   @override
   Widget build(BuildContext context) {
     final user = FirebaseAuth.instance.currentUser;
+    final isDark = Theme.of(context).brightness == Brightness.dark;
 
     return Scaffold(
       appBar: AppBar(
         title: const Text('Student Dashboard'),
-        backgroundColor: Colors.indigo[600],
+        backgroundColor: isDark ? Theme.of(context).appBarTheme.backgroundColor : Colors.blue[600],
         foregroundColor: Colors.white,
       ),
       drawer: _buildDrawer(context, user),
@@ -343,7 +363,7 @@ class _StudentDashboardScreenState extends State<StudentDashboardScreen> {
                   padding: const EdgeInsets.all(20),
                   decoration: BoxDecoration(
                     gradient: LinearGradient(
-                      colors: [Colors.indigo[600]!, Colors.indigo[400]!],
+                      colors: [Colors.blue[600]!, Colors.blue[400]!],
                     ),
                     borderRadius: BorderRadius.circular(16),
                   ),
@@ -384,21 +404,21 @@ class _StudentDashboardScreenState extends State<StudentDashboardScreen> {
                   Container(
                     padding: const EdgeInsets.all(20),
                     decoration: BoxDecoration(
-                      color: Colors.blue[50],
+                      color: isDark ? Colors.blue.withValues(alpha: 0.1) : Colors.blue[50],
                       borderRadius: BorderRadius.circular(12),
-                      border: Border.all(color: Colors.blue[200]!),
+                      border: Border.all(color: isDark ? Colors.blue.withValues(alpha: 0.3) : Colors.blue[200]!),
                     ),
                     child: Row(
                       children: [
                         Container(
                           padding: const EdgeInsets.all(12),
                           decoration: BoxDecoration(
-                            color: Colors.blue[100],
+                            color: isDark ? Colors.blue.withValues(alpha: 0.2) : Colors.blue[100],
                             borderRadius: BorderRadius.circular(12),
                           ),
                           child: Icon(
                             Icons.class_,
-                            color: Colors.blue[700],
+                            color: isDark ? Colors.blue[300] : Colors.blue[700],
                             size: 32,
                           ),
                         ),
@@ -412,7 +432,7 @@ class _StudentDashboardScreenState extends State<StudentDashboardScreen> {
                                 style: TextStyle(
                                   fontSize: 28,
                                   fontWeight: FontWeight.bold,
-                                  color: Colors.blue[700],
+                                  color: isDark ? Colors.blue[300] : Colors.blue[700],
                                 ),
                               ),
                               Text(
@@ -421,7 +441,7 @@ class _StudentDashboardScreenState extends State<StudentDashboardScreen> {
                                     : 'Enrolled Classes',
                                 style: TextStyle(
                                   fontSize: 14,
-                                  color: Colors.grey[600],
+                                  color: isDark ? Colors.grey[400] : Colors.grey[600],
                                 ),
                               ),
                             ],
@@ -441,6 +461,8 @@ class _StudentDashboardScreenState extends State<StudentDashboardScreen> {
                 const SizedBox(height: 12),
 
                 _buildActionCard(
+                  context: context,
+                  isDark: isDark,
                   icon: Icons.search,
                   title: 'Browse Classes',
                   subtitle: 'Find and enroll in classes',
@@ -459,10 +481,12 @@ class _StudentDashboardScreenState extends State<StudentDashboardScreen> {
                 const SizedBox(height: 12),
 
                 _buildActionCard(
+                  context: context,
+                  isDark: isDark,
                   icon: Icons.class_,
                   title: 'My Classes',
                   subtitle: 'View your enrolled classes',
-                  color: Colors.indigo,
+                  color: Colors.blue,
                   onTap: () {
                     Navigator.push(
                       context,
@@ -476,6 +500,8 @@ class _StudentDashboardScreenState extends State<StudentDashboardScreen> {
                 const SizedBox(height: 12),
 
                 _buildActionCard(
+                  context: context,
+                  isDark: isDark,
                   icon: Icons.bluetooth,
                   title: 'Mark Attendance',
                   subtitle: 'Select a class to mark attendance',
@@ -496,20 +522,20 @@ class _StudentDashboardScreenState extends State<StudentDashboardScreen> {
                 Container(
                   padding: const EdgeInsets.all(16),
                   decoration: BoxDecoration(
-                    color: Colors.amber[50],
+                    color: isDark ? Colors.amber.withValues(alpha: 0.1) : Colors.amber[50],
                     borderRadius: BorderRadius.circular(12),
-                    border: Border.all(color: Colors.amber[200]!),
+                    border: Border.all(color: isDark ? Colors.amber.withValues(alpha: 0.3) : Colors.amber[200]!),
                   ),
                   child: Row(
                     children: [
-                      Icon(Icons.info_outline, color: Colors.amber[700]),
+                      Icon(Icons.info_outline, color: isDark ? Colors.amber[300] : Colors.amber[700]),
                       const SizedBox(width: 12),
                       Expanded(
                         child: Text(
                           'Browse classes to enroll, then start broadcasting when attendance is being taken',
                           style: TextStyle(
                             fontSize: 13,
-                            color: Colors.amber[900],
+                            color: isDark ? Colors.amber[200] : Colors.amber[900],
                           ),
                         ),
                       ),
@@ -525,6 +551,8 @@ class _StudentDashboardScreenState extends State<StudentDashboardScreen> {
   }
 
   Widget _buildActionCard({
+    required BuildContext context,
+    required bool isDark,
     required IconData icon,
     required String title,
     required String subtitle,
@@ -563,12 +591,12 @@ class _StudentDashboardScreenState extends State<StudentDashboardScreen> {
                     const SizedBox(height: 4),
                     Text(
                       subtitle,
-                      style: TextStyle(fontSize: 13, color: Colors.grey[600]),
+                      style: TextStyle(fontSize: 13, color: isDark ? Colors.grey[400] : Colors.grey[600]),
                     ),
                   ],
                 ),
               ),
-              Icon(Icons.arrow_forward_ios, size: 16, color: Colors.grey[400]),
+              Icon(Icons.arrow_forward_ios, size: 16, color: isDark ? Colors.grey[600] : Colors.grey[400]),
             ],
           ),
         ),

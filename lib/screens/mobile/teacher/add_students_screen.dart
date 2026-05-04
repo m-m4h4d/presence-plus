@@ -149,7 +149,7 @@ class _AddStudentsScreenState extends State<AddStudentsScreen> {
     return Scaffold(
       appBar: AppBar(
         title: const Text('Add Students'),
-        backgroundColor: Colors.indigo[600],
+        backgroundColor: Colors.blue[600],
         foregroundColor: Colors.white,
         actions: [
           if (_selectedStudentIds.isNotEmpty)
@@ -229,7 +229,7 @@ class _AddStudentsScreenState extends State<AddStudentsScreen> {
 
                         return Card(
                           margin: const EdgeInsets.only(bottom: 8),
-                          color: isSelected ? Colors.indigo[50] : null,
+                          color: isSelected ? Colors.blue[50] : null,
                           child: CheckboxListTile(
                             value: isSelected,
                             onChanged: (value) {
@@ -244,7 +244,7 @@ class _AddStudentsScreenState extends State<AddStudentsScreen> {
                             secondary: CircleAvatar(
                               backgroundColor:
                                   isSelected
-                                      ? Colors.indigo[600]
+                                      ? Colors.blue[600]
                                       : Colors.grey[300],
                               child: Text(
                                 student.name[0].toUpperCase(),
@@ -307,7 +307,7 @@ class _AddStudentsScreenState extends State<AddStudentsScreen> {
                           : 'Add ${_selectedStudentIds.length} Student(s)',
                     ),
                     style: ElevatedButton.styleFrom(
-                      backgroundColor: Colors.indigo[600],
+                      backgroundColor: Colors.blue[600],
                       foregroundColor: Colors.white,
                       padding: const EdgeInsets.symmetric(vertical: 16),
                     ),

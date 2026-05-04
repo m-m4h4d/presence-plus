@@ -456,4 +456,27 @@ class AttendanceService {
 
     return filePath;
   }
+
+  /// Delete an attendance session and its records
+  Future<void> deleteSession(String sessionId) async {
+    // Delete all records in subcollection
+    final recordsSnapshot = await _firestore
+        .collection('attendance_sessions')
+        .doc(sessionId)
+        .collection('records')
+        .get();
+
+    final batch = _firestore.batch();
+    for (var doc in recordsSnapshot.docs) {
+      batch.delete(doc.reference);
+    }
+    
+    // Commit batch deletion of records
+    if (recordsSnapshot.docs.isNotEmpty) {
+      await batch.commit();
+    }
+
+    // Delete session document
+    await _firestore.collection('attendance_sessions').doc(sessionId).delete();
+  }
 }

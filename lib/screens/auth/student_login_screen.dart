@@ -89,7 +89,7 @@ class _StudentLoginScreenState extends State<StudentLoginScreen> {
       backgroundColor: Colors.grey[50],
       appBar: AppBar(
         title: const Text('Student Login'),
-        backgroundColor: Colors.indigo[600],
+        backgroundColor: Colors.blue[600],
         foregroundColor: Colors.white,
       ),
       body: SafeArea(
@@ -106,7 +106,7 @@ class _StudentLoginScreenState extends State<StudentLoginScreen> {
                 Container(
                   padding: const EdgeInsets.all(20),
                   decoration: BoxDecoration(
-                    color: Colors.indigo[600],
+                    color: Colors.blue[600],
                     shape: BoxShape.circle,
                   ),
                   child: Icon(
@@ -209,7 +209,7 @@ class _StudentLoginScreenState extends State<StudentLoginScreen> {
                   child: ElevatedButton(
                     onPressed: _isLoading ? null : _login,
                     style: ElevatedButton.styleFrom(
-                      backgroundColor: Colors.indigo[600],
+                      backgroundColor: Colors.blue[600],
                       foregroundColor: Colors.white,
                       shape: RoundedRectangleBorder(
                         borderRadius: BorderRadius.circular(12),
@@ -268,20 +268,20 @@ class _StudentLoginScreenState extends State<StudentLoginScreen> {
                 Container(
                   padding: const EdgeInsets.all(12),
                   decoration: BoxDecoration(
-                    color: Colors.indigo[50],
+                    color: Colors.blue[50],
                     borderRadius: BorderRadius.circular(8),
-                    border: Border.all(color: Colors.indigo[200]!),
+                    border: Border.all(color: Colors.blue[200]!),
                   ),
                   child: Row(
                     children: [
-                      Icon(Icons.info_outline, color: Colors.indigo[600]),
+                      Icon(Icons.info_outline, color: Colors.blue[600]),
                       const SizedBox(width: 8),
                       Expanded(
                         child: Text(
                           'This is the Student login section. Teacher accounts cannot login here.',
                           style: TextStyle(
                             fontSize: 12,
-                            color: Colors.indigo[800],
+                            color: Colors.blue[800],
                           ),
                         ),
                       ),

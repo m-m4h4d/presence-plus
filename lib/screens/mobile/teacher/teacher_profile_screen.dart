@@ -325,7 +325,7 @@ class _TeacherProfileScreenState extends State<TeacherProfileScreen> {
     return Scaffold(
       appBar: AppBar(
         title: const Text('My Profile'),
-        backgroundColor: Colors.indigo[600],
+        backgroundColor: Colors.blue[600],
         foregroundColor: Colors.white,
         actions: [
           if (!_isEditing && !_isLoading)
@@ -349,7 +349,7 @@ class _TeacherProfileScreenState extends State<TeacherProfileScreen> {
                       children: [
                         CircleAvatar(
                           radius: 60,
-                          backgroundColor: Colors.indigo[100],
+                          backgroundColor: Colors.blue[100],
                           backgroundImage:
                               _selectedImage != null
                                   ? FileImage(_selectedImage!) as ImageProvider
@@ -365,7 +365,7 @@ class _TeacherProfileScreenState extends State<TeacherProfileScreen> {
                                     style: TextStyle(
                                       fontSize: 48,
                                       fontWeight: FontWeight.bold,
-                                      color: Colors.indigo[600],
+                                      color: Colors.blue[600],
                                     ),
                                   )
                                   : null,
@@ -389,7 +389,7 @@ class _TeacherProfileScreenState extends State<TeacherProfileScreen> {
                           right: 0,
                           child: CircleAvatar(
                             radius: 18,
-                            backgroundColor: Colors.indigo[600],
+                            backgroundColor: Colors.blue[600],
                             child: IconButton(
                               icon: const Icon(Icons.camera_alt, size: 18),
                               color: Colors.white,

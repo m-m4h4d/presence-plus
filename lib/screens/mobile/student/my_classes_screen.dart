@@ -94,7 +94,7 @@ class _MyClassesScreenState extends State<MyClassesScreen> {
     return Scaffold(
       appBar: AppBar(
         title: const Text('My Classes'),
-        backgroundColor: Colors.indigo[600],
+        backgroundColor: Colors.blue[600],
         foregroundColor: Colors.white,
       ),
       body:

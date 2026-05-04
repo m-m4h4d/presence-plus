@@ -17,14 +17,14 @@ class AttendanceApp extends StatelessWidget {
       themeMode: themeProvider.themeMode,
       theme: ThemeData(
         useMaterial3: true,
-        primarySwatch: Colors.indigo,
+        primarySwatch: Colors.blue,
         scaffoldBackgroundColor: Colors.grey[50],
         cardColor: Colors.white,
       ),
       darkTheme: ThemeData(
         useMaterial3: true,
         brightness: Brightness.dark,
-        primarySwatch: Colors.indigo,
+        primarySwatch: Colors.blue,
         scaffoldBackgroundColor: const Color(0xFF121212),
         cardColor: const Color(0xFF1E1E1E),
         appBarTheme: const AppBarTheme(

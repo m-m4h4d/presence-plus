@@ -144,7 +144,7 @@ class _ClassDetailsScreenState extends State<ClassDetailsScreen> {
     return Scaffold(
       appBar: AppBar(
         title: Text(widget.classModel.className),
-        backgroundColor: Colors.indigo[600],
+        backgroundColor: Colors.blue[600],
         foregroundColor: Colors.white,
         actions: [
           PopupMenuButton(
@@ -207,7 +207,7 @@ class _ClassDetailsScreenState extends State<ClassDetailsScreen> {
             padding: const EdgeInsets.all(16),
             decoration: BoxDecoration(
               gradient: LinearGradient(
-                colors: [Colors.indigo[600]!, Colors.indigo[400]!],
+                colors: [Colors.blue[600]!, Colors.blue[400]!],
               ),
               borderRadius: BorderRadius.circular(12),
             ),
@@ -536,11 +536,11 @@ class _ClassDetailsScreenState extends State<ClassDetailsScreen> {
       margin: const EdgeInsets.only(bottom: 8),
       child: ListTile(
         leading: CircleAvatar(
-          backgroundColor: Colors.indigo[100],
+          backgroundColor: Colors.blue[100],
           child: Text(
             student.name[0].toUpperCase(),
             style: TextStyle(
-              color: Colors.indigo[600],
+              color: Colors.blue[600],
               fontWeight: FontWeight.bold,
             ),
           ),

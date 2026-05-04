@@ -90,7 +90,7 @@ class _CreateClassScreenState extends State<CreateClassScreen> {
     return Scaffold(
       appBar: AppBar(
         title: const Text('Create New Class'),
-        backgroundColor: Colors.indigo[600],
+        backgroundColor: Colors.blue[600],
         foregroundColor: Colors.white,
       ),
       body: Form(
@@ -202,7 +202,7 @@ class _CreateClassScreenState extends State<CreateClassScreen> {
             ElevatedButton(
               onPressed: _isLoading ? null : _createClass,
               style: ElevatedButton.styleFrom(
-                backgroundColor: Colors.indigo[600],
+                backgroundColor: Colors.blue[600],
                 foregroundColor: Colors.white,
                 padding: const EdgeInsets.symmetric(vertical: 16),
               ),

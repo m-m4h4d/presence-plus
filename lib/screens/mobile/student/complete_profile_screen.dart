@@ -106,7 +106,7 @@ class _CompleteProfileScreenState extends State<CompleteProfileScreen> {
       backgroundColor: Colors.grey[50],
       appBar: AppBar(
         title: const Text('Complete Your Profile'),
-        backgroundColor: Colors.indigo[600],
+        backgroundColor: Colors.blue[600],
         foregroundColor: Colors.white,
         automaticallyImplyLeading: false,
       ),
@@ -126,7 +126,7 @@ class _CompleteProfileScreenState extends State<CompleteProfileScreen> {
                         Icon(
                           Icons.person_add,
                           size: 80,
-                          color: Colors.indigo[600],
+                          color: Colors.blue[600],
                         ),
 
                         const SizedBox(height: 24),
@@ -263,7 +263,7 @@ class _CompleteProfileScreenState extends State<CompleteProfileScreen> {
                           child: ElevatedButton(
                             onPressed: _isLoading ? null : _completeProfile,
                             style: ElevatedButton.styleFrom(
-                              backgroundColor: Colors.indigo[600],
+                              backgroundColor: Colors.blue[600],
                               foregroundColor: Colors.white,
                               shape: RoundedRectangleBorder(
                                 borderRadius: BorderRadius.circular(12),

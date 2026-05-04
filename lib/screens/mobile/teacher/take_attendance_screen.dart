@@ -375,7 +375,7 @@ class _TakeAttendanceScreenState extends State<TakeAttendanceScreen> {
           (context) => AlertDialog(
             title: Row(
               children: [
-                Icon(Icons.help_outline, color: Colors.indigo[600]),
+                Icon(Icons.help_outline, color: Colors.blue[600]),
                 const SizedBox(width: 8),
                 const Text('How to Take Attendance'),
               ],
@@ -477,7 +477,7 @@ class _TakeAttendanceScreenState extends State<TakeAttendanceScreen> {
             width: 24,
             height: 24,
             decoration: BoxDecoration(
-              color: Colors.indigo[600],
+              color: Colors.blue[600],
               shape: BoxShape.circle,
             ),
             child: Center(
@@ -518,7 +518,7 @@ class _TakeAttendanceScreenState extends State<TakeAttendanceScreen> {
             ),
           ],
         ),
-        backgroundColor: Colors.indigo[600],
+        backgroundColor: Colors.blue[600],
         foregroundColor: Colors.white,
         actions: [
           IconButton(
@@ -539,7 +539,7 @@ class _TakeAttendanceScreenState extends State<TakeAttendanceScreen> {
                     padding: const EdgeInsets.all(12),
                     decoration: BoxDecoration(
                       gradient: LinearGradient(
-                        colors: [Colors.indigo[600]!, Colors.indigo[400]!],
+                        colors: [Colors.blue[600]!, Colors.blue[400]!],
                       ),
                       borderRadius: BorderRadius.circular(12),
                     ),

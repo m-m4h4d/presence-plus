@@ -41,11 +41,12 @@ class _TeacherScreenState extends State<TeacherScreen> {
   @override
   Widget build(BuildContext context) {
     final user = FirebaseAuth.instance.currentUser;
+    final isDark = Theme.of(context).brightness == Brightness.dark;
 
     return Scaffold(
       appBar: AppBar(
         title: const Text('Teacher Dashboard'),
-        backgroundColor: Colors.indigo[600],
+        backgroundColor: isDark ? Theme.of(context).appBarTheme.backgroundColor : Colors.blue[600],
         foregroundColor: Colors.white,
       ),
       drawer: const TeacherDrawer(),
@@ -64,7 +65,7 @@ class _TeacherScreenState extends State<TeacherScreen> {
                   padding: const EdgeInsets.all(20),
                   decoration: BoxDecoration(
                     gradient: LinearGradient(
-                      colors: [Colors.indigo[600]!, Colors.indigo[400]!],
+                      colors: [Colors.blue[600]!, Colors.blue[400]!],
                     ),
                     borderRadius: BorderRadius.circular(16),
                   ),
@@ -103,21 +104,21 @@ class _TeacherScreenState extends State<TeacherScreen> {
                   Container(
                     padding: const EdgeInsets.all(20),
                     decoration: BoxDecoration(
-                      color: Colors.blue[50],
+                      color: isDark ? Colors.blue.withValues(alpha: 0.1) : Colors.blue[50],
                       borderRadius: BorderRadius.circular(12),
-                      border: Border.all(color: Colors.blue[200]!),
+                      border: Border.all(color: isDark ? Colors.blue.withValues(alpha: 0.3) : Colors.blue[200]!),
                     ),
                     child: Row(
                       children: [
                         Container(
                           padding: const EdgeInsets.all(12),
                           decoration: BoxDecoration(
-                            color: Colors.blue[100],
+                            color: isDark ? Colors.blue.withValues(alpha: 0.2) : Colors.blue[100],
                             borderRadius: BorderRadius.circular(12),
                           ),
                           child: Icon(
                             Icons.class_,
-                            color: Colors.blue[700],
+                            color: isDark ? Colors.blue[300] : Colors.blue[700],
                             size: 32,
                           ),
                         ),
@@ -131,7 +132,7 @@ class _TeacherScreenState extends State<TeacherScreen> {
                                 style: TextStyle(
                                   fontSize: 28,
                                   fontWeight: FontWeight.bold,
-                                  color: Colors.blue[700],
+                                  color: isDark ? Colors.blue[300] : Colors.blue[700],
                                 ),
                               ),
                               Text(
@@ -140,7 +141,7 @@ class _TeacherScreenState extends State<TeacherScreen> {
                                     : 'Active Classes',
                                 style: TextStyle(
                                   fontSize: 14,
-                                  color: Colors.grey[600],
+                                  color: isDark ? Colors.grey[400] : Colors.grey[600],
                                 ),
                               ),
                             ],
@@ -160,10 +161,12 @@ class _TeacherScreenState extends State<TeacherScreen> {
                 const SizedBox(height: 12),
 
                 _buildActionCard(
+                  context: context,
+                  isDark: isDark,
                   icon: Icons.class_,
                   title: 'Manage Classes',
                   subtitle: 'Create and manage your classes',
-                  color: Colors.indigo,
+                  color: Colors.blue,
                   onTap: () async {
                     await Navigator.push(
                       context,
@@ -178,6 +181,8 @@ class _TeacherScreenState extends State<TeacherScreen> {
                 const SizedBox(height: 12),
 
                 _buildActionCard(
+                  context: context,
+                  isDark: isDark,
                   icon: Icons.bluetooth_searching,
                   title: 'Take Attendance',
                   subtitle: 'Scan for students and mark attendance',
@@ -204,20 +209,20 @@ class _TeacherScreenState extends State<TeacherScreen> {
                 Container(
                   padding: const EdgeInsets.all(16),
                   decoration: BoxDecoration(
-                    color: Colors.amber[50],
+                    color: isDark ? Colors.amber.withValues(alpha: 0.1) : Colors.amber[50],
                     borderRadius: BorderRadius.circular(12),
-                    border: Border.all(color: Colors.amber[200]!),
+                    border: Border.all(color: isDark ? Colors.amber.withValues(alpha: 0.3) : Colors.amber[200]!),
                   ),
                   child: Row(
                     children: [
-                      Icon(Icons.info_outline, color: Colors.amber[700]),
+                      Icon(Icons.info_outline, color: isDark ? Colors.amber[300] : Colors.amber[700]),
                       const SizedBox(width: 12),
                       Expanded(
                         child: Text(
                           'Tap "Manage Classes" to create classes, add students, and take attendance',
                           style: TextStyle(
                             fontSize: 13,
-                            color: Colors.amber[900],
+                            color: isDark ? Colors.amber[200] : Colors.amber[900],
                           ),
                         ),
                       ),
@@ -233,6 +238,8 @@ class _TeacherScreenState extends State<TeacherScreen> {
   }
 
   Widget _buildActionCard({
+    required BuildContext context,
+    required bool isDark,
     required IconData icon,
     required String title,
     required String subtitle,
@@ -271,12 +278,12 @@ class _TeacherScreenState extends State<TeacherScreen> {
                     const SizedBox(height: 4),
                     Text(
                       subtitle,
-                      style: TextStyle(fontSize: 13, color: Colors.grey[600]),
+                      style: TextStyle(fontSize: 13, color: isDark ? Colors.grey[400] : Colors.grey[600]),
                     ),
                   ],
                 ),
               ),
-              Icon(Icons.arrow_forward_ios, size: 16, color: Colors.grey[400]),
+              Icon(Icons.arrow_forward_ios, size: 16, color: isDark ? Colors.grey[600] : Colors.grey[400]),
             ],
           ),
         ),

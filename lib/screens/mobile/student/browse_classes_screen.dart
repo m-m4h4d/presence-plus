@@ -206,7 +206,7 @@ class _BrowseClassesScreenState extends State<BrowseClassesScreen> {
                 Navigator.of(dialogContext).pop(true);
               },
               style: ElevatedButton.styleFrom(
-                backgroundColor: Colors.indigo[600],
+                backgroundColor: Colors.blue[600],
                 foregroundColor: Colors.white,
               ),
               child: const Text('Enroll'),
@@ -373,38 +373,8 @@ class _BrowseClassesScreenState extends State<BrowseClassesScreen> {
     return Scaffold(
       appBar: AppBar(
         title: const Text('Browse Classes'),
-        backgroundColor: Colors.indigo[600],
+        backgroundColor: Colors.blue[600],
         foregroundColor: Colors.white,
-        actions: [
-          // Diagnostic button
-          IconButton(
-            icon: const Icon(Icons.bug_report),
-            onPressed: _diagnoseFirestore,
-            tooltip: 'Run diagnostic',
-          ),
-          // Debug button to fix existing classes
-          IconButton(
-            icon: const Icon(Icons.build),
-            onPressed: () async {
-              final messenger = ScaffoldMessenger.of(context);
-              messenger.showSnackBar(
-                const SnackBar(content: Text('Fixing existing classes...')),
-              );
-              await _classService.fixExistingClasses();
-
-              messenger.showSnackBar(
-                const SnackBar(
-                  content: Text('Classes fixed! Refreshing...'),
-                  backgroundColor: Colors.green,
-                ),
-              );
-              if (mounted) {
-                _loadClasses();
-              }
-            },
-            tooltip: 'Fix existing classes',
-          ),
-        ],
       ),
       body: Column(
         children: [
@@ -649,7 +619,7 @@ class _BrowseClassesScreenState extends State<BrowseClassesScreen> {
                   icon: const Icon(Icons.add, size: 18),
                   label: const Text('Enroll'),
                   style: ElevatedButton.styleFrom(
-                    backgroundColor: Colors.indigo[600],
+                    backgroundColor: Colors.blue[600],
                     foregroundColor: Colors.white,
                   ),
                 ),

@@ -107,7 +107,7 @@ class _ManageClassesScreenState extends State<ManageClassesScreen> {
     return Scaffold(
       appBar: AppBar(
         title: const Text('My Classes'),
-        backgroundColor: Colors.indigo[600],
+        backgroundColor: Colors.blue[600],
         foregroundColor: Colors.white,
       ),
       drawer: const TeacherDrawer(),
@@ -156,7 +156,7 @@ class _ManageClassesScreenState extends State<ManageClassesScreen> {
         },
         icon: const Icon(Icons.add),
         label: const Text('Create Class'),
-        backgroundColor: Colors.indigo[600],
+        backgroundColor: Colors.blue[600],
         foregroundColor: Colors.white,
       ),
     );

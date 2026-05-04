@@ -24,29 +24,12 @@ class RoleSelectionScreen extends StatelessWidget {
               children: [
                 const SizedBox(height: 4),
 
-                // App Logo and Title
-                Container(
-                  padding: EdgeInsets.all(screenWidth * 0.045),
-                  decoration: BoxDecoration(
-                    color: Colors.blue[600],
-                    shape: BoxShape.circle,
-                    boxShadow: [
-                      BoxShadow(
-                        color: Colors.blue.withValues(alpha: 0.3),
-                        blurRadius: 15,
-                        offset: const Offset(0, 8),
-                      ),
-                    ],
-                  ),
-                  child: Text(
-                    'P+',
-                    style: TextStyle(
-                      fontSize: screenWidth * 0.085,
-                      fontWeight: FontWeight.bold,
-                      color: Colors.white,
-                      letterSpacing: -2,
-                    ),
-                  ),
+                // App Logo
+                Image.asset(
+                  'assets/images/logo.png',
+                  width: screenWidth * 0.28,
+                  height: screenWidth * 0.28,
+                  fit: BoxFit.contain,
                 ),
 
                 const SizedBox(height: 10),
@@ -114,7 +97,7 @@ class RoleSelectionScreen extends StatelessWidget {
                       context: context,
                       title: 'Student',
                       icon: Icons.person,
-                      color: Colors.indigo[600]!,
+                      color: Colors.green[600]!,
                       onTap:
                           () => Navigator.push(
                             context,

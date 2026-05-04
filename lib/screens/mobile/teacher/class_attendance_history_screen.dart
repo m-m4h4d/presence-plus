@@ -78,12 +78,59 @@ class _ClassAttendanceHistoryScreenState
     }
   }
 
+  Future<void> _confirmDeleteSession(AttendanceSession session) async {
+    final confirm = await showDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: const Text('Delete Session'),
+        content: const Text('Are you sure you want to delete this attendance session? This action cannot be undone and will delete all attendance records for this session.'),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context, false),
+            child: const Text('Cancel'),
+          ),
+          ElevatedButton(
+            onPressed: () => Navigator.pop(context, true),
+            style: ElevatedButton.styleFrom(backgroundColor: Colors.red),
+            child: const Text('Delete'),
+          ),
+        ],
+      ),
+    );
+
+    if (confirm == true) {
+      setState(() => _isLoading = true);
+      try {
+        await _attendanceService.deleteSession(session.id);
+        if (mounted) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            const SnackBar(
+              content: Text('Session deleted successfully'),
+              backgroundColor: Colors.green,
+            ),
+          );
+        }
+        await _loadSessions();
+      } catch (e) {
+        setState(() => _isLoading = false);
+        if (mounted) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            SnackBar(
+              content: Text('Error deleting session: $e'),
+              backgroundColor: Colors.red,
+            ),
+          );
+        }
+      }
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     return Scaffold(
       appBar: AppBar(
         title: const Text('Attendance History'),
-        backgroundColor: Colors.indigo[600],
+        backgroundColor: Colors.blue[600],
         foregroundColor: Colors.white,
         actions: [
           if (_sessions.isNotEmpty)
@@ -114,7 +161,7 @@ class _ClassAttendanceHistoryScreenState
             padding: const EdgeInsets.all(16),
             decoration: BoxDecoration(
               gradient: LinearGradient(
-                colors: [Colors.indigo[600]!, Colors.indigo[400]!],
+                colors: [Colors.blue[600]!, Colors.blue[400]!],
               ),
               borderRadius: BorderRadius.circular(12),
             ),
@@ -291,6 +338,14 @@ class _ClassAttendanceHistoryScreenState
                         fontWeight: FontWeight.bold,
                       ),
                     ),
+                  ),
+                  const SizedBox(width: 8),
+                  IconButton(
+                    icon: const Icon(Icons.delete_outline, color: Colors.red, size: 24),
+                    padding: EdgeInsets.zero,
+                    constraints: const BoxConstraints(),
+                    onPressed: () => _confirmDeleteSession(session),
+                    tooltip: 'Delete session',
                   ),
                 ],
               ),

@@ -131,7 +131,7 @@ class _TeacherDrawerState extends State<TeacherDrawer> {
               return UserAccountsDrawerHeader(
                 decoration: BoxDecoration(
                   gradient: LinearGradient(
-                    colors: [Colors.indigo[600]!, Colors.indigo[400]!],
+                    colors: [Colors.blue[600]!, Colors.blue[400]!],
                   ),
                 ),
                 currentAccountPicture: GestureDetector(
@@ -151,7 +151,7 @@ class _TeacherDrawerState extends State<TeacherDrawer> {
                                 style: TextStyle(
                                   fontSize: 28,
                                   fontWeight: FontWeight.bold,
-                                  color: Colors.indigo[600],
+                                  color: Colors.blue[600],
                                 ),
                               )
                             : null,
@@ -186,7 +186,7 @@ class _TeacherDrawerState extends State<TeacherDrawer> {
                             child: Icon(
                               Icons.camera_alt,
                               size: 14,
-                              color: Colors.indigo[600],
+                              color: Colors.blue[600],
                             ),
                           ),
                         ),
@@ -209,7 +209,7 @@ class _TeacherDrawerState extends State<TeacherDrawer> {
           ),
 
           ListTile(
-            leading: Icon(Icons.dashboard, color: Colors.indigo[600]),
+            leading: Icon(Icons.dashboard, color: Colors.blue[600]),
             title: const Text('Dashboard'),
             onTap: () {
               Navigator.pop(context);
@@ -222,7 +222,7 @@ class _TeacherDrawerState extends State<TeacherDrawer> {
           ),
           const Divider(),
           ListTile(
-            leading: Icon(Icons.class_, color: Colors.indigo[600]),
+            leading: Icon(Icons.class_, color: Colors.blue[600]),
             title: const Text('Manage Classes'),
             subtitle: const Text('Create and manage your classes'),
             onTap: () {

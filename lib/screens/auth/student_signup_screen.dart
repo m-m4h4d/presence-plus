@@ -81,7 +81,7 @@ class _StudentSignupScreenState extends State<StudentSignupScreen> {
       backgroundColor: Colors.grey[50],
       appBar: AppBar(
         title: const Text('Student Sign Up'),
-        backgroundColor: Colors.indigo[600],
+        backgroundColor: Colors.blue[600],
         foregroundColor: Colors.white,
       ),
       body: SafeArea(
@@ -214,7 +214,7 @@ class _StudentSignupScreenState extends State<StudentSignupScreen> {
                   child: ElevatedButton(
                     onPressed: _isLoading ? null : _signUp,
                     style: ElevatedButton.styleFrom(
-                      backgroundColor: Colors.indigo[600],
+                      backgroundColor: Colors.blue[600],
                       foregroundColor: Colors.white,
                       shape: RoundedRectangleBorder(
                         borderRadius: BorderRadius.circular(12),

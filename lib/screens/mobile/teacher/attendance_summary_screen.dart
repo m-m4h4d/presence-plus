@@ -95,7 +95,7 @@ class _AttendanceSummaryScreenState extends State<AttendanceSummaryScreen> {
       return Scaffold(
         appBar: AppBar(
           title: const Text('Attendance Summary'),
-          backgroundColor: Colors.indigo[600],
+          backgroundColor: Colors.blue[600],
           foregroundColor: Colors.white,
         ),
         body: const Center(child: CircularProgressIndicator()),
@@ -106,7 +106,7 @@ class _AttendanceSummaryScreenState extends State<AttendanceSummaryScreen> {
       return Scaffold(
         appBar: AppBar(
           title: const Text('Attendance Summary'),
-          backgroundColor: Colors.indigo[600],
+          backgroundColor: Colors.blue[600],
           foregroundColor: Colors.white,
         ),
         body: const Center(child: Text('Session not found')),
@@ -121,7 +121,7 @@ class _AttendanceSummaryScreenState extends State<AttendanceSummaryScreen> {
     return Scaffold(
       appBar: AppBar(
         title: const Text('Attendance Summary'),
-        backgroundColor: Colors.indigo[600],
+        backgroundColor: Colors.blue[600],
         foregroundColor: Colors.white,
         actions: [
           IconButton(
@@ -149,7 +149,7 @@ class _AttendanceSummaryScreenState extends State<AttendanceSummaryScreen> {
             padding: const EdgeInsets.all(16),
             decoration: BoxDecoration(
               gradient: LinearGradient(
-                colors: [Colors.indigo[600]!, Colors.indigo[400]!],
+                colors: [Colors.blue[600]!, Colors.blue[400]!],
               ),
               borderRadius: BorderRadius.circular(12),
             ),
@@ -324,7 +324,7 @@ class _AttendanceSummaryScreenState extends State<AttendanceSummaryScreen> {
                     : const Icon(Icons.share),
             label: Text(_isExporting ? 'Exporting...' : 'Export & Share CSV'),
             style: ElevatedButton.styleFrom(
-              backgroundColor: Colors.indigo[600],
+              backgroundColor: Colors.blue[600],
               foregroundColor: Colors.white,
               padding: const EdgeInsets.symmetric(vertical: 16),
             ),

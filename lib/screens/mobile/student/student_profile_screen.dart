@@ -2,7 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:image_picker/image_picker.dart';
-import 'package:firebase_storage/firebase_storage.dart';
+import 'dart:convert';
 import 'dart:io';
 import '../../../models/student_profile.dart';
 
@@ -26,7 +26,7 @@ class _StudentProfileScreenState extends State<StudentProfileScreen> {
   bool _isUploadingImage = false;
 
   StudentProfile? _profile;
-  String? _profileImageUrl;
+  MemoryImage? _profileMemoryImage;
   File? _selectedImage;
 
   @override
@@ -58,13 +58,20 @@ class _StudentProfileScreenState extends State<StudentProfileScreen> {
 
       if (doc.exists) {
         final profile = StudentProfile.fromMap(doc.data()!);
+        
+        MemoryImage? memImage;
+        final base64Str = doc.data()?['profileImageBase64'] as String?;
+        if (base64Str != null && base64Str.isNotEmpty) {
+          memImage = MemoryImage(base64Decode(base64Str));
+        }
+
         setState(() {
           _profile = profile;
           _nameController.text = profile.name;
           _rollNumberController.text = profile.rollNumber;
           _emailController.text = profile.email;
           _deviceNameController.text = profile.bluetoothDeviceId;
-          _profileImageUrl = doc.data()?['profileImageUrl'];
+          _profileMemoryImage = memImage;
           _isLoading = false;
         });
       }
@@ -111,23 +118,24 @@ class _StudentProfileScreenState extends State<StudentProfileScreen> {
       final user = FirebaseAuth.instance.currentUser;
       if (user == null) return;
 
-      // Upload to Firebase Storage
-      final storageRef = FirebaseStorage.instance
-          .ref()
-          .child('student_profiles')
-          .child('${user.uid}.jpg');
+      // Read and encode to Base64
+      final bytes = await _selectedImage!.readAsBytes();
+      final base64Str = base64Encode(bytes);
 
-      await storageRef.putFile(_selectedImage!);
-      final downloadUrl = await storageRef.getDownloadURL();
+      if (base64Str.length > 900000) {
+        throw Exception('Image too large. Please pick a smaller image.');
+      }
 
       // Update Firestore
       await FirebaseFirestore.instance
           .collection('students')
           .doc(user.uid)
-          .update({'profileImageUrl': downloadUrl});
+          .set({'profileImageBase64': base64Str}, SetOptions(merge: true));
+
+      final memImage = MemoryImage(bytes);
 
       setState(() {
-        _profileImageUrl = downloadUrl;
+        _profileMemoryImage = memImage;
         _selectedImage = null;
         _isUploadingImage = false;
       });
@@ -204,7 +212,7 @@ class _StudentProfileScreenState extends State<StudentProfileScreen> {
     return Scaffold(
       appBar: AppBar(
         title: const Text('My Profile'),
-        backgroundColor: Colors.indigo[600],
+        backgroundColor: Colors.blue[600],
         foregroundColor: Colors.white,
         actions: [
           if (!_isEditing)
@@ -229,17 +237,14 @@ class _StudentProfileScreenState extends State<StudentProfileScreen> {
                         children: [
                           CircleAvatar(
                             radius: 60,
-                            backgroundColor: Colors.indigo[100],
+                            backgroundColor: Colors.blue[100],
                             backgroundImage:
                                 _selectedImage != null
-                                    ? FileImage(_selectedImage!)
-                                    : (_profileImageUrl != null
-                                            ? NetworkImage(_profileImageUrl!)
-                                            : null)
-                                        as ImageProvider?,
+                                    ? FileImage(_selectedImage!) as ImageProvider
+                                    : _profileMemoryImage,
                             child:
-                                _profileImageUrl == null &&
-                                        _selectedImage == null
+                                (_profileMemoryImage == null &&
+                                        _selectedImage == null)
                                     ? Text(
                                       _nameController.text.isNotEmpty
                                           ? _nameController.text[0]
@@ -248,7 +253,7 @@ class _StudentProfileScreenState extends State<StudentProfileScreen> {
                                       style: TextStyle(
                                         fontSize: 48,
                                         fontWeight: FontWeight.bold,
-                                        color: Colors.indigo[600],
+                                        color: Colors.blue[600],
                                       ),
                                     )
                                     : null,
@@ -272,7 +277,7 @@ class _StudentProfileScreenState extends State<StudentProfileScreen> {
                             right: 0,
                             child: CircleAvatar(
                               radius: 18,
-                              backgroundColor: Colors.indigo[600],
+                              backgroundColor: Colors.blue[600],
                               child: IconButton(
                                 icon: const Icon(Icons.camera_alt, size: 18),
                                 color: Colors.white,
@@ -300,7 +305,7 @@ class _StudentProfileScreenState extends State<StudentProfileScreen> {
                                 style: TextStyle(
                                   fontSize: 18,
                                   fontWeight: FontWeight.bold,
-                                  color: Colors.indigo[600],
+                                  color: Colors.blue[600],
                                 ),
                               ),
                               const SizedBox(height: 16),
@@ -417,7 +422,7 @@ class _StudentProfileScreenState extends State<StudentProfileScreen> {
                                 style: TextStyle(
                                   fontSize: 18,
                                   fontWeight: FontWeight.bold,
-                                  color: Colors.indigo[600],
+                                  color: Colors.blue[600],
                                 ),
                               ),
                               const SizedBox(height: 16),
@@ -469,7 +474,7 @@ class _StudentProfileScreenState extends State<StudentProfileScreen> {
                               child: ElevatedButton(
                                 onPressed: _isSaving ? null : _saveProfile,
                                 style: ElevatedButton.styleFrom(
-                                  backgroundColor: Colors.indigo[600],
+                                  backgroundColor: Colors.blue[600],
                                   foregroundColor: Colors.white,
                                   padding: const EdgeInsets.symmetric(
                                     vertical: 14,

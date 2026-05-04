@@ -252,7 +252,7 @@ class _StudentBroadcastScreenState extends State<StudentBroadcastScreen> {
     return Scaffold(
       appBar: AppBar(
         title: Text('Mark Attendance - ${widget.classModel.className}'),
-        backgroundColor: Colors.indigo[600],
+        backgroundColor: Colors.blue[600],
         foregroundColor: Colors.white,
       ),
       body:
@@ -269,7 +269,7 @@ class _StudentBroadcastScreenState extends State<StudentBroadcastScreen> {
                       padding: const EdgeInsets.all(20),
                       decoration: BoxDecoration(
                         gradient: LinearGradient(
-                          colors: [Colors.indigo[600]!, Colors.indigo[400]!],
+                          colors: [Colors.blue[600]!, Colors.blue[400]!],
                         ),
                         borderRadius: BorderRadius.circular(16),
                       ),
