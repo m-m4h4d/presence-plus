@@ -14,6 +14,7 @@ class AttendanceApp extends StatelessWidget {
 
     return MaterialApp(
       title: 'Presence+',
+      debugShowCheckedModeBanner: false,
       themeMode: themeProvider.themeMode,
       theme: ThemeData(
         useMaterial3: true,
