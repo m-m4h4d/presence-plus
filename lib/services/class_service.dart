@@ -12,7 +12,10 @@ class ClassService {
   String _generateEnrollmentCode() {
     const chars = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789';
     final random = Random();
-    return List.generate(6, (index) => chars[random.nextInt(chars.length)]).join();
+    return List.generate(
+      6,
+      (index) => chars[random.nextInt(chars.length)],
+    ).join();
   }
 
   /// Create a new class
@@ -27,24 +30,25 @@ class ClassService {
     int maxStudents = 100,
   }) async {
     final classDoc = _firestore.collection('classes').doc();
-    
+
     // Generate unique enrollment code
     String enrollmentCode;
     bool isUnique = false;
-    
+
     do {
       enrollmentCode = _generateEnrollmentCode();
-      final existing = await _firestore
-          .collection('classes')
-          .where('enrollmentCode', isEqualTo: enrollmentCode)
-          .get();
+      final existing =
+          await _firestore
+              .collection('classes')
+              .where('enrollmentCode', isEqualTo: enrollmentCode)
+              .get();
       isUnique = existing.docs.isEmpty;
     } while (!isUnique);
-    
+
     debugPrint('Creating class with ID: ${classDoc.id}');
     debugPrint('Enrollment code: $enrollmentCode');
     debugPrint('isEnrollmentOpen: true');
-    
+
     final classData = {
       'id': classDoc.id,
       'teacherId': teacherId,
@@ -59,27 +63,30 @@ class ClassService {
       'maxStudents': maxStudents,
       'createdAt': DateTime.now().toIso8601String(),
     };
-    
+
     debugPrint('Class data to save: $classData');
-    
+
     await classDoc.set(classData);
-    
+
     // Verify the data was saved
     final savedDoc = await classDoc.get();
     debugPrint('Saved class data: ${savedDoc.data()}');
-    debugPrint('isEnrollmentOpen in saved doc: ${savedDoc.data()?['isEnrollmentOpen']}');
-    
+    debugPrint(
+      'isEnrollmentOpen in saved doc: ${savedDoc.data()?['isEnrollmentOpen']}',
+    );
+
     return classDoc.id;
   }
 
   /// Get all classes for a teacher
   Future<List<ClassModel>> getTeacherClasses(String teacherId) async {
     try {
-      final snapshot = await _firestore
-          .collection('classes')
-          .where('teacherId', isEqualTo: teacherId)
-          .orderBy('createdAt', descending: true)
-          .get();
+      final snapshot =
+          await _firestore
+              .collection('classes')
+              .where('teacherId', isEqualTo: teacherId)
+              .orderBy('createdAt', descending: true)
+              .get();
 
       return snapshot.docs
           .map((doc) => ClassModel.fromMap(doc.data(), doc.id))
@@ -87,15 +94,17 @@ class ClassService {
     } catch (e) {
       // If composite index error, try without orderBy
       debugPrint('Error with orderBy, trying without: $e');
-      final snapshot = await _firestore
-          .collection('classes')
-          .where('teacherId', isEqualTo: teacherId)
-          .get();
+      final snapshot =
+          await _firestore
+              .collection('classes')
+              .where('teacherId', isEqualTo: teacherId)
+              .get();
 
-      final classes = snapshot.docs
-          .map((doc) => ClassModel.fromMap(doc.data(), doc.id))
-          .toList();
-      
+      final classes =
+          snapshot.docs
+              .map((doc) => ClassModel.fromMap(doc.data(), doc.id))
+              .toList();
+
       // Sort in memory
       classes.sort((a, b) => b.createdAt.compareTo(a.createdAt));
       return classes;
@@ -107,45 +116,49 @@ class ClassService {
     debugPrint('Fetching open classes from Firestore...');
     try {
       debugPrint('Attempting query with orderBy...');
-      final snapshot = await _firestore
-          .collection('classes')
-          .where('isEnrollmentOpen', isEqualTo: true)
-          .orderBy('createdAt', descending: true)
-          .get();
+      final snapshot =
+          await _firestore
+              .collection('classes')
+              .where('isEnrollmentOpen', isEqualTo: true)
+              .orderBy('createdAt', descending: true)
+              .get();
 
       debugPrint('Query successful! Found ${snapshot.docs.length} documents');
-      
-      final classes = snapshot.docs
-          .map((doc) {
+
+      final classes =
+          snapshot.docs.map((doc) {
             debugPrint('Processing class document: ${doc.id}');
             return ClassModel.fromMap(doc.data(), doc.id);
-          })
-          .toList();
-      
+          }).toList();
+
       debugPrint('Returning ${classes.length} open classes');
       return classes;
     } catch (e) {
       // If composite index error, try without orderBy
       debugPrint('Error with orderBy, trying without: $e');
       try {
-        final snapshot = await _firestore
-            .collection('classes')
-            .where('isEnrollmentOpen', isEqualTo: true)
-            .get();
+        final snapshot =
+            await _firestore
+                .collection('classes')
+                .where('isEnrollmentOpen', isEqualTo: true)
+                .get();
 
-        debugPrint('Query without orderBy successful! Found ${snapshot.docs.length} documents');
+        debugPrint(
+          'Query without orderBy successful! Found ${snapshot.docs.length} documents',
+        );
 
-        final classes = snapshot.docs
-            .map((doc) {
+        final classes =
+            snapshot.docs.map((doc) {
               debugPrint('Processing class document: ${doc.id}');
               return ClassModel.fromMap(doc.data(), doc.id);
-            })
-            .toList();
-        
+            }).toList();
+
         // Sort in memory
         classes.sort((a, b) => b.createdAt.compareTo(a.createdAt));
-        
-        debugPrint('Returning ${classes.length} open classes (sorted in memory)');
+
+        debugPrint(
+          'Returning ${classes.length} open classes (sorted in memory)',
+        );
         return classes;
       } catch (e2) {
         debugPrint('Error even without orderBy: $e2');
@@ -153,24 +166,31 @@ class ClassService {
         try {
           debugPrint('Trying to get all classes and filter locally...');
           final snapshot = await _firestore.collection('classes').get();
-          debugPrint('Got ${snapshot.docs.length} total classes from Firestore');
-          
+          debugPrint(
+            'Got ${snapshot.docs.length} total classes from Firestore',
+          );
+
           // Debug: Print all classes and their isEnrollmentOpen status
           for (var doc in snapshot.docs) {
             final data = doc.data();
-            debugPrint('Class ${doc.id}: ${data['className']} - isEnrollmentOpen: ${data['isEnrollmentOpen']} (type: ${data['isEnrollmentOpen'].runtimeType})');
+            debugPrint(
+              'Class ${doc.id}: ${data['className']} - isEnrollmentOpen: ${data['isEnrollmentOpen']} (type: ${data['isEnrollmentOpen'].runtimeType})',
+            );
           }
-          
-          final classes = snapshot.docs
-              .map((doc) => ClassModel.fromMap(doc.data(), doc.id))
-              .where((cls) {
-                debugPrint('Filtering class ${cls.className}: isEnrollmentOpen=${cls.isEnrollmentOpen}');
-                return cls.isEnrollmentOpen;
-              })
-              .toList();
-          
+
+          final classes =
+              snapshot.docs
+                  .map((doc) => ClassModel.fromMap(doc.data(), doc.id))
+                  .where((cls) {
+                    debugPrint(
+                      'Filtering class ${cls.className}: isEnrollmentOpen=${cls.isEnrollmentOpen}',
+                    );
+                    return cls.isEnrollmentOpen;
+                  })
+                  .toList();
+
           classes.sort((a, b) => b.createdAt.compareTo(a.createdAt));
-          
+
           debugPrint('Filtered to ${classes.length} open classes');
           return classes;
         } catch (e3) {
@@ -184,9 +204,9 @@ class ClassService {
   /// Get a specific class
   Future<ClassModel?> getClass(String classId) async {
     final doc = await _firestore.collection('classes').doc(classId).get();
-    
+
     if (!doc.exists) return null;
-    
+
     return ClassModel.fromMap(doc.data()!, doc.id);
   }
 
@@ -204,11 +224,12 @@ class ClassService {
   /// Delete class
   Future<void> deleteClass(String classId) async {
     // Delete all enrollments first
-    final enrollments = await _firestore
-        .collection('enrollments')
-        .where('classId', isEqualTo: classId)
-        .get();
-    
+    final enrollments =
+        await _firestore
+            .collection('enrollments')
+            .where('classId', isEqualTo: classId)
+            .get();
+
     for (var doc in enrollments.docs) {
       await doc.reference.delete();
     }
@@ -225,14 +246,17 @@ class ClassService {
     required String studentEmail,
     required String rollNumber,
   }) async {
-    debugPrint('Enrolling student: $studentName ($rollNumber) in class: $classId');
-    
+    debugPrint(
+      'Enrolling student: $studentName ($rollNumber) in class: $classId',
+    );
+
     // Check if already enrolled
-    final existing = await _firestore
-        .collection('enrollments')
-        .where('classId', isEqualTo: classId)
-        .where('studentId', isEqualTo: studentId)
-        .get();
+    final existing =
+        await _firestore
+            .collection('enrollments')
+            .where('classId', isEqualTo: classId)
+            .where('studentId', isEqualTo: studentId)
+            .get();
 
     if (existing.docs.isNotEmpty) {
       debugPrint('Student already enrolled');
@@ -247,8 +271,10 @@ class ClassService {
     }
 
     final enrollmentCount = await getEnrollmentCount(classId);
-    debugPrint('Current enrollment: $enrollmentCount / ${classDoc.maxStudents}');
-    
+    debugPrint(
+      'Current enrollment: $enrollmentCount / ${classDoc.maxStudents}',
+    );
+
     if (enrollmentCount >= classDoc.maxStudents) {
       debugPrint('Class is full');
       throw Exception('Class is full');
@@ -256,7 +282,7 @@ class ClassService {
 
     // Create enrollment
     final enrollmentDoc = _firestore.collection('enrollments').doc();
-    
+
     final enrollment = ClassEnrollment(
       id: enrollmentDoc.id,
       classId: classId,
@@ -276,11 +302,12 @@ class ClassService {
 
   /// Get enrollment count for a class
   Future<int> getEnrollmentCount(String classId) async {
-    final snapshot = await _firestore
-        .collection('enrollments')
-        .where('classId', isEqualTo: classId)
-        .where('status', isEqualTo: 'approved')
-        .get();
+    final snapshot =
+        await _firestore
+            .collection('enrollments')
+            .where('classId', isEqualTo: classId)
+            .where('status', isEqualTo: 'approved')
+            .get();
 
     return snapshot.docs.length;
   }
@@ -288,23 +315,25 @@ class ClassService {
   /// Get enrolled students for a class
   Future<List<StudentProfile>> getEnrolledStudents(String classId) async {
     debugPrint('Getting enrolled students for class: $classId');
-    
-    final enrollments = await _firestore
-        .collection('enrollments')
-        .where('classId', isEqualTo: classId)
-        .where('status', isEqualTo: 'approved')
-        .get();
+
+    final enrollments =
+        await _firestore
+            .collection('enrollments')
+            .where('classId', isEqualTo: classId)
+            .where('status', isEqualTo: 'approved')
+            .get();
 
     debugPrint('Found ${enrollments.docs.length} enrollments');
 
     List<StudentProfile> students = [];
-    
+
     for (var enrollment in enrollments.docs) {
       final studentId = enrollment.data()['studentId'];
       debugPrint('Loading student: $studentId');
-      
-      final studentDoc = await _firestore.collection('students').doc(studentId).get();
-      
+
+      final studentDoc =
+          await _firestore.collection('students').doc(studentId).get();
+
       if (studentDoc.exists) {
         final student = StudentProfile.fromMap(studentDoc.data()!);
         students.add(student);
@@ -320,18 +349,20 @@ class ClassService {
 
   /// Get student's enrolled classes
   Future<List<ClassModel>> getStudentClasses(String studentId) async {
-    final enrollments = await _firestore
-        .collection('enrollments')
-        .where('studentId', isEqualTo: studentId)
-        .where('status', isEqualTo: 'approved')
-        .get();
+    final enrollments =
+        await _firestore
+            .collection('enrollments')
+            .where('studentId', isEqualTo: studentId)
+            .where('status', isEqualTo: 'approved')
+            .get();
 
     List<ClassModel> classes = [];
-    
+
     for (var enrollment in enrollments.docs) {
       final classId = enrollment.data()['classId'];
-      final classDoc = await _firestore.collection('classes').doc(classId).get();
-      
+      final classDoc =
+          await _firestore.collection('classes').doc(classId).get();
+
       if (classDoc.exists) {
         classes.add(ClassModel.fromMap(classDoc.data()!, classDoc.id));
       }
@@ -342,11 +373,12 @@ class ClassService {
 
   /// Remove student from class
   Future<void> removeStudent(String classId, String studentId) async {
-    final enrollments = await _firestore
-        .collection('enrollments')
-        .where('classId', isEqualTo: classId)
-        .where('studentId', isEqualTo: studentId)
-        .get();
+    final enrollments =
+        await _firestore
+            .collection('enrollments')
+            .where('classId', isEqualTo: classId)
+            .where('studentId', isEqualTo: studentId)
+            .get();
 
     for (var doc in enrollments.docs) {
       await doc.reference.delete();
@@ -355,12 +387,13 @@ class ClassService {
 
   /// Check if student is enrolled in class
   Future<bool> isStudentEnrolled(String classId, String studentId) async {
-    final snapshot = await _firestore
-        .collection('enrollments')
-        .where('classId', isEqualTo: classId)
-        .where('studentId', isEqualTo: studentId)
-        .where('status', isEqualTo: 'approved')
-        .get();
+    final snapshot =
+        await _firestore
+            .collection('enrollments')
+            .where('classId', isEqualTo: classId)
+            .where('studentId', isEqualTo: studentId)
+            .where('status', isEqualTo: 'approved')
+            .get();
 
     return snapshot.docs.isNotEmpty;
   }
@@ -374,12 +407,13 @@ class ClassService {
     required String rollNumber,
   }) async {
     debugPrint('Enrolling with code: $enrollmentCode');
-    
+
     // Find class by enrollment code
-    final classSnapshot = await _firestore
-        .collection('classes')
-        .where('enrollmentCode', isEqualTo: enrollmentCode.toUpperCase())
-        .get();
+    final classSnapshot =
+        await _firestore
+            .collection('classes')
+            .where('enrollmentCode', isEqualTo: enrollmentCode.toUpperCase())
+            .get();
 
     if (classSnapshot.docs.isEmpty) {
       debugPrint('No class found with code: $enrollmentCode');
@@ -396,11 +430,12 @@ class ClassService {
     }
 
     // Check if already enrolled
-    final existing = await _firestore
-        .collection('enrollments')
-        .where('classId', isEqualTo: classModel.id)
-        .where('studentId', isEqualTo: studentId)
-        .get();
+    final existing =
+        await _firestore
+            .collection('enrollments')
+            .where('classId', isEqualTo: classModel.id)
+            .where('studentId', isEqualTo: studentId)
+            .get();
 
     if (existing.docs.isNotEmpty) {
       debugPrint('Student already enrolled');
@@ -420,14 +455,18 @@ class ClassService {
 
   /// Get class by enrollment code
   Future<ClassModel?> getClassByCode(String enrollmentCode) async {
-    final snapshot = await _firestore
-        .collection('classes')
-        .where('enrollmentCode', isEqualTo: enrollmentCode.toUpperCase())
-        .get();
+    final snapshot =
+        await _firestore
+            .collection('classes')
+            .where('enrollmentCode', isEqualTo: enrollmentCode.toUpperCase())
+            .get();
 
     if (snapshot.docs.isEmpty) return null;
 
-    return ClassModel.fromMap(snapshot.docs.first.data(), snapshot.docs.first.id);
+    return ClassModel.fromMap(
+      snapshot.docs.first.data(),
+      snapshot.docs.first.id,
+    );
   }
 
   /// Fix existing classes that don't have isEnrollmentOpen field
@@ -437,21 +476,25 @@ class ClassService {
     try {
       final snapshot = await _firestore.collection('classes').get();
       debugPrint('Found ${snapshot.docs.length} classes to check');
-      
+
       int fixed = 0;
       for (var doc in snapshot.docs) {
         final data = doc.data();
-        
+
         // Check if isEnrollmentOpen field exists
         if (!data.containsKey('isEnrollmentOpen')) {
-          debugPrint('Fixing class ${doc.id}: ${data['className']} - adding isEnrollmentOpen field');
+          debugPrint(
+            'Fixing class ${doc.id}: ${data['className']} - adding isEnrollmentOpen field',
+          );
           await doc.reference.update({'isEnrollmentOpen': true});
           fixed++;
         } else {
-          debugPrint('Class ${doc.id}: ${data['className']} - isEnrollmentOpen already exists: ${data['isEnrollmentOpen']}');
+          debugPrint(
+            'Class ${doc.id}: ${data['className']} - isEnrollmentOpen already exists: ${data['isEnrollmentOpen']}',
+          );
         }
       }
-      
+
       debugPrint('Fixed $fixed classes');
     } catch (e) {
       debugPrint('Error fixing classes: $e');

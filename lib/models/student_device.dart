@@ -6,7 +6,7 @@ class StudentDevice {
   DateTime? lastSeen;
 
   StudentDevice({
-    required this.id, 
+    required this.id,
     this.present = true,
     this.name,
     this.signalStrength,

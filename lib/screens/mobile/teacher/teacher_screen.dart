@@ -73,10 +73,7 @@ class _TeacherScreenState extends State<TeacherScreen> {
                     children: [
                       const Text(
                         'Welcome back!',
-                        style: TextStyle(
-                          color: Colors.white70,
-                          fontSize: 14,
-                        ),
+                        style: TextStyle(color: Colors.white70, fontSize: 14),
                       ),
                       const SizedBox(height: 4),
                       Text(
@@ -118,7 +115,11 @@ class _TeacherScreenState extends State<TeacherScreen> {
                             color: Colors.blue[100],
                             borderRadius: BorderRadius.circular(12),
                           ),
-                          child: Icon(Icons.class_, color: Colors.blue[700], size: 32),
+                          child: Icon(
+                            Icons.class_,
+                            color: Colors.blue[700],
+                            size: 32,
+                          ),
                         ),
                         const SizedBox(width: 16),
                         Expanded(
@@ -134,7 +135,9 @@ class _TeacherScreenState extends State<TeacherScreen> {
                                 ),
                               ),
                               Text(
-                                _classCount == 1 ? 'Active Class' : 'Active Classes',
+                                _classCount == 1
+                                    ? 'Active Class'
+                                    : 'Active Classes',
                                 style: TextStyle(
                                   fontSize: 14,
                                   color: Colors.grey[600],
@@ -152,10 +155,7 @@ class _TeacherScreenState extends State<TeacherScreen> {
                 // Quick Actions
                 const Text(
                   'Quick Actions',
-                  style: TextStyle(
-                    fontSize: 18,
-                    fontWeight: FontWeight.bold,
-                  ),
+                  style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
                 ),
                 const SizedBox(height: 12),
 
@@ -167,7 +167,9 @@ class _TeacherScreenState extends State<TeacherScreen> {
                   onTap: () async {
                     await Navigator.push(
                       context,
-                      MaterialPageRoute(builder: (_) => const ManageClassesScreen()),
+                      MaterialPageRoute(
+                        builder: (_) => const ManageClassesScreen(),
+                      ),
                     );
                     _loadStats();
                   },
@@ -183,7 +185,9 @@ class _TeacherScreenState extends State<TeacherScreen> {
                   onTap: () {
                     Navigator.push(
                       context,
-                      MaterialPageRoute(builder: (_) => const ManageClassesScreen()),
+                      MaterialPageRoute(
+                        builder: (_) => const ManageClassesScreen(),
+                      ),
                     );
                     ScaffoldMessenger.of(context).showSnackBar(
                       const SnackBar(
@@ -267,10 +271,7 @@ class _TeacherScreenState extends State<TeacherScreen> {
                     const SizedBox(height: 4),
                     Text(
                       subtitle,
-                      style: TextStyle(
-                        fontSize: 13,
-                        color: Colors.grey[600],
-                      ),
+                      style: TextStyle(fontSize: 13, color: Colors.grey[600]),
                     ),
                   ],
                 ),

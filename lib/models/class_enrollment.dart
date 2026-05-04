@@ -45,7 +45,8 @@ class ClassEnrollment {
       rollNumber: map['rollNumber'] ?? '',
       status: map['status'] ?? 'approved',
       enrolledAt: DateTime.parse(map['enrolledAt']),
-      approvedAt: map['approvedAt'] != null ? DateTime.parse(map['approvedAt']) : null,
+      approvedAt:
+          map['approvedAt'] != null ? DateTime.parse(map['approvedAt']) : null,
     );
   }
 }

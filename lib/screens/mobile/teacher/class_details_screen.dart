@@ -39,7 +39,9 @@ class _ClassDetailsScreenState extends State<ClassDetailsScreen> {
         widget.classModel.id,
       );
 
-      debugPrint('Loaded ${students.length} students, enrollment count: $count');
+      debugPrint(
+        'Loaded ${students.length} students, enrollment count: $count',
+      );
       for (var student in students) {
         debugPrint('Student: ${student.name} (${student.rollNumber})');
       }
@@ -279,7 +281,9 @@ class _ClassDetailsScreenState extends State<ClassDetailsScreen> {
                   decoration: BoxDecoration(
                     color: Colors.white.withValues(alpha: 0.2),
                     borderRadius: BorderRadius.circular(8),
-                    border: Border.all(color: Colors.white.withValues(alpha: 0.3)),
+                    border: Border.all(
+                      color: Colors.white.withValues(alpha: 0.3),
+                    ),
                   ),
                   child: Row(
                     children: [

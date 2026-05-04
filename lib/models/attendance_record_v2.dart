@@ -44,7 +44,8 @@ class AttendanceRecordV2 {
       rollNumber: map['rollNumber'] ?? '',
       status: map['status'] ?? 'absent',
       markingMethod: map['markingMethod'] ?? 'manual',
-      markedAt: map['markedAt'] != null ? DateTime.parse(map['markedAt']) : null,
+      markedAt:
+          map['markedAt'] != null ? DateTime.parse(map['markedAt']) : null,
       signalStrength: map['signalStrength'],
     );
   }

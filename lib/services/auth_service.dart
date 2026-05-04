@@ -17,10 +17,8 @@ class AuthService {
   }) async {
     try {
       // Create user
-      UserCredential userCredential = await _auth.createUserWithEmailAndPassword(
-        email: email,
-        password: password,
-      );
+      UserCredential userCredential = await _auth
+          .createUserWithEmailAndPassword(email: email, password: password);
 
       // Store user data in Firestore
       await _firestore.collection('users').doc(userCredential.user!.uid).set({
@@ -34,7 +32,10 @@ class AuthService {
     } on FirebaseAuthException catch (e) {
       return {'success': false, 'error': _getErrorMessage(e.code)};
     } catch (e) {
-      return {'success': false, 'error': 'An error occurred. Please try again.'};
+      return {
+        'success': false,
+        'error': 'An error occurred. Please try again.',
+      };
     }
   }
 
@@ -52,16 +53,17 @@ class AuthService {
       );
 
       // Check user role
-      DocumentSnapshot userDoc = await _firestore
-          .collection('users')
-          .doc(userCredential.user!.uid)
-          .get();
+      DocumentSnapshot userDoc =
+          await _firestore
+              .collection('users')
+              .doc(userCredential.user!.uid)
+              .get();
 
       if (!userDoc.exists) {
         await _auth.signOut();
         return {
           'success': false,
-          'error': 'User data not found. Please contact support.'
+          'error': 'User data not found. Please contact support.',
         };
       }
 
@@ -73,7 +75,8 @@ class AuthService {
         String correctSection = userRole == 'teacher' ? 'Teacher' : 'Student';
         return {
           'success': false,
-          'error': 'This account is registered as a $correctSection. Please use the $correctSection login section.',
+          'error':
+              'This account is registered as a $correctSection. Please use the $correctSection login section.',
           'wrongRole': true,
         };
       }
@@ -86,7 +89,10 @@ class AuthService {
     } on FirebaseAuthException catch (e) {
       return {'success': false, 'error': _getErrorMessage(e.code)};
     } catch (e) {
-      return {'success': false, 'error': 'An error occurred. Please try again.'};
+      return {
+        'success': false,
+        'error': 'An error occurred. Please try again.',
+      };
     }
   }
 
@@ -98,7 +104,8 @@ class AuthService {
   // Get user role
   Future<String?> getUserRole(String uid) async {
     try {
-      DocumentSnapshot doc = await _firestore.collection('users').doc(uid).get();
+      DocumentSnapshot doc =
+          await _firestore.collection('users').doc(uid).get();
       if (doc.exists) {
         return doc.get('role');
       }
@@ -111,7 +118,8 @@ class AuthService {
   // Get user data
   Future<Map<String, dynamic>?> getUserData(String uid) async {
     try {
-      DocumentSnapshot doc = await _firestore.collection('users').doc(uid).get();
+      DocumentSnapshot doc =
+          await _firestore.collection('users').doc(uid).get();
       if (doc.exists) {
         return doc.data() as Map<String, dynamic>?;
       }

@@ -11,10 +11,12 @@ class ClassAttendanceHistoryScreen extends StatefulWidget {
   const ClassAttendanceHistoryScreen({super.key, required this.classModel});
 
   @override
-  State<ClassAttendanceHistoryScreen> createState() => _ClassAttendanceHistoryScreenState();
+  State<ClassAttendanceHistoryScreen> createState() =>
+      _ClassAttendanceHistoryScreenState();
 }
 
-class _ClassAttendanceHistoryScreenState extends State<ClassAttendanceHistoryScreen> {
+class _ClassAttendanceHistoryScreenState
+    extends State<ClassAttendanceHistoryScreen> {
   final AttendanceService _attendanceService = AttendanceService();
   List<AttendanceSession> _sessions = [];
   bool _isLoading = true;
@@ -29,7 +31,9 @@ class _ClassAttendanceHistoryScreenState extends State<ClassAttendanceHistoryScr
   Future<void> _loadSessions() async {
     setState(() => _isLoading = true);
     try {
-      final sessions = await _attendanceService.getClassAttendanceHistory(widget.classModel.id);
+      final sessions = await _attendanceService.getClassAttendanceHistory(
+        widget.classModel.id,
+      );
       setState(() {
         _sessions = sessions;
         _isLoading = false;
@@ -37,9 +41,9 @@ class _ClassAttendanceHistoryScreenState extends State<ClassAttendanceHistoryScr
     } catch (e) {
       setState(() => _isLoading = false);
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('Error: $e')),
-        );
+        ScaffoldMessenger.of(
+          context,
+        ).showSnackBar(SnackBar(content: Text('Error: $e')));
       }
     }
   }
@@ -51,7 +55,7 @@ class _ClassAttendanceHistoryScreenState extends State<ClassAttendanceHistoryScr
         classId: widget.classModel.id,
         shareFile: true,
       );
-      
+
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
           const SnackBar(
@@ -84,16 +88,19 @@ class _ClassAttendanceHistoryScreenState extends State<ClassAttendanceHistoryScr
         actions: [
           if (_sessions.isNotEmpty)
             IconButton(
-              icon: _isExporting
-                  ? const SizedBox(
-                      width: 20,
-                      height: 20,
-                      child: CircularProgressIndicator(
-                        strokeWidth: 2,
-                        valueColor: AlwaysStoppedAnimation<Color>(Colors.white),
-                      ),
-                    )
-                  : const Icon(Icons.file_download),
+              icon:
+                  _isExporting
+                      ? const SizedBox(
+                        width: 20,
+                        height: 20,
+                        child: CircularProgressIndicator(
+                          strokeWidth: 2,
+                          valueColor: AlwaysStoppedAnimation<Color>(
+                            Colors.white,
+                          ),
+                        ),
+                      )
+                      : const Icon(Icons.file_download),
               onPressed: _isExporting ? null : _exportClassHistory,
               tooltip: 'Export Complete History',
             ),
@@ -128,7 +135,10 @@ class _ClassAttendanceHistoryScreenState extends State<ClassAttendanceHistoryScr
                       const SizedBox(height: 4),
                       Text(
                         '${widget.classModel.section} • ${widget.classModel.semester}',
-                        style: const TextStyle(color: Colors.white70, fontSize: 14),
+                        style: const TextStyle(
+                          color: Colors.white70,
+                          fontSize: 14,
+                        ),
                       ),
                     ],
                   ),
@@ -141,7 +151,11 @@ class _ClassAttendanceHistoryScreenState extends State<ClassAttendanceHistoryScr
                   ),
                   child: Column(
                     children: [
-                      const Icon(Icons.event_note, color: Colors.white, size: 24),
+                      const Icon(
+                        Icons.event_note,
+                        color: Colors.white,
+                        size: 24,
+                      ),
                       const SizedBox(height: 4),
                       Text(
                         _sessions.length.toString(),
@@ -164,33 +178,41 @@ class _ClassAttendanceHistoryScreenState extends State<ClassAttendanceHistoryScr
 
           // Sessions List
           Expanded(
-            child: _isLoading
-                ? const Center(child: CircularProgressIndicator())
-                : _sessions.isEmpty
+            child:
+                _isLoading
+                    ? const Center(child: CircularProgressIndicator())
+                    : _sessions.isEmpty
                     ? Center(
-                        child: Column(
-                          mainAxisAlignment: MainAxisAlignment.center,
-                          children: [
-                            Icon(Icons.history, size: 80, color: Colors.grey[400]),
-                            const SizedBox(height: 16),
-                            Text(
-                              'No attendance sessions yet',
-                              style: TextStyle(fontSize: 16, color: Colors.grey[600]),
+                      child: Column(
+                        mainAxisAlignment: MainAxisAlignment.center,
+                        children: [
+                          Icon(
+                            Icons.history,
+                            size: 80,
+                            color: Colors.grey[400],
+                          ),
+                          const SizedBox(height: 16),
+                          Text(
+                            'No attendance sessions yet',
+                            style: TextStyle(
+                              fontSize: 16,
+                              color: Colors.grey[600],
                             ),
-                          ],
-                        ),
-                      )
-                    : RefreshIndicator(
-                        onRefresh: _loadSessions,
-                        child: ListView.builder(
-                          padding: const EdgeInsets.symmetric(horizontal: 16),
-                          itemCount: _sessions.length,
-                          itemBuilder: (context, index) {
-                            final session = _sessions[index];
-                            return _buildSessionCard(session);
-                          },
-                        ),
+                          ),
+                        ],
                       ),
+                    )
+                    : RefreshIndicator(
+                      onRefresh: _loadSessions,
+                      child: ListView.builder(
+                        padding: const EdgeInsets.symmetric(horizontal: 16),
+                        itemCount: _sessions.length,
+                        itemBuilder: (context, index) {
+                          final session = _sessions[index];
+                          return _buildSessionCard(session);
+                        },
+                      ),
+                    ),
           ),
         ],
       ),
@@ -198,9 +220,10 @@ class _ClassAttendanceHistoryScreenState extends State<ClassAttendanceHistoryScr
   }
 
   Widget _buildSessionCard(AttendanceSession session) {
-    final attendancePercentage = session.totalStudents > 0
-        ? (session.presentCount / session.totalStudents) * 100
-        : 0.0;
+    final attendancePercentage =
+        session.totalStudents > 0
+            ? (session.presentCount / session.totalStudents) * 100
+            : 0.0;
 
     return Card(
       margin: const EdgeInsets.only(bottom: 12),
@@ -226,7 +249,9 @@ class _ClassAttendanceHistoryScreenState extends State<ClassAttendanceHistoryScr
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
                         Text(
-                          DateFormat('EEEE, MMMM d, yyyy').format(session.startTime),
+                          DateFormat(
+                            'EEEE, MMMM d, yyyy',
+                          ).format(session.startTime),
                           style: const TextStyle(
                             fontSize: 16,
                             fontWeight: FontWeight.bold,
@@ -244,19 +269,24 @@ class _ClassAttendanceHistoryScreenState extends State<ClassAttendanceHistoryScr
                     ),
                   ),
                   Container(
-                    padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 12,
+                      vertical: 6,
+                    ),
                     decoration: BoxDecoration(
-                      color: session.status == 'completed'
-                          ? Colors.green[100]
-                          : Colors.orange[100],
+                      color:
+                          session.status == 'completed'
+                              ? Colors.green[100]
+                              : Colors.orange[100],
                       borderRadius: BorderRadius.circular(20),
                     ),
                     child: Text(
                       session.status.toUpperCase(),
                       style: TextStyle(
-                        color: session.status == 'completed'
-                            ? Colors.green[700]
-                            : Colors.orange[700],
+                        color:
+                            session.status == 'completed'
+                                ? Colors.green[700]
+                                : Colors.orange[700],
                         fontSize: 11,
                         fontWeight: FontWeight.bold,
                       ),
@@ -277,10 +307,7 @@ class _ClassAttendanceHistoryScreenState extends State<ClassAttendanceHistoryScr
                     Colors.green,
                   ),
                   const SizedBox(width: 8),
-                  _buildStatChip(
-                    'Absent: ${session.absentCount}',
-                    Colors.red,
-                  ),
+                  _buildStatChip('Absent: ${session.absentCount}', Colors.red),
                 ],
               ),
               const SizedBox(height: 12),
@@ -298,7 +325,8 @@ class _ClassAttendanceHistoryScreenState extends State<ClassAttendanceHistoryScr
                 '${attendancePercentage.toStringAsFixed(1)}% Attendance',
                 style: TextStyle(
                   fontSize: 12,
-                  color: attendancePercentage >= 75 ? Colors.green : Colors.orange,
+                  color:
+                      attendancePercentage >= 75 ? Colors.green : Colors.orange,
                   fontWeight: FontWeight.w600,
                 ),
               ),

@@ -12,14 +12,14 @@ class CreateClassScreen extends StatefulWidget {
 class _CreateClassScreenState extends State<CreateClassScreen> {
   final _formKey = GlobalKey<FormState>();
   final ClassService _classService = ClassService();
-  
+
   final _classNameController = TextEditingController();
   final _courseCodeController = TextEditingController();
   final _sectionController = TextEditingController();
   final _semesterController = TextEditingController();
   final _departmentController = TextEditingController();
   final _maxStudentsController = TextEditingController(text: '100');
-  
+
   bool _isLoading = false;
 
   @override
@@ -42,8 +42,10 @@ class _CreateClassScreenState extends State<CreateClassScreen> {
       if (user == null) throw Exception('User not logged in');
 
       debugPrint('Creating class for teacher: ${user.uid}');
-      debugPrint('Teacher name: ${user.displayName ?? user.email ?? 'Teacher'}');
-      
+      debugPrint(
+        'Teacher name: ${user.displayName ?? user.email ?? 'Teacher'}',
+      );
+
       final classId = await _classService.createClass(
         teacherId: user.uid,
         teacherName: user.displayName ?? user.email ?? 'Teacher',
@@ -204,16 +206,22 @@ class _CreateClassScreenState extends State<CreateClassScreen> {
                 foregroundColor: Colors.white,
                 padding: const EdgeInsets.symmetric(vertical: 16),
               ),
-              child: _isLoading
-                  ? const SizedBox(
-                      height: 20,
-                      width: 20,
-                      child: CircularProgressIndicator(
-                        strokeWidth: 2,
-                        valueColor: AlwaysStoppedAnimation<Color>(Colors.white),
+              child:
+                  _isLoading
+                      ? const SizedBox(
+                        height: 20,
+                        width: 20,
+                        child: CircularProgressIndicator(
+                          strokeWidth: 2,
+                          valueColor: AlwaysStoppedAnimation<Color>(
+                            Colors.white,
+                          ),
+                        ),
+                      )
+                      : const Text(
+                        'Create Class',
+                        style: TextStyle(fontSize: 16),
                       ),
-                    )
-                  : const Text('Create Class', style: TextStyle(fontSize: 16)),
             ),
           ],
         ),

@@ -110,9 +110,19 @@ class AdminDashboard extends StatelessWidget {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Text(title, style: TextStyle(color: Colors.grey[600], fontSize: 14)),
+            Text(
+              title,
+              style: TextStyle(color: Colors.grey[600], fontSize: 14),
+            ),
             const SizedBox(height: 8),
-            Text(value, style: TextStyle(color: Colors.black, fontSize: 32, fontWeight: FontWeight.bold)),
+            Text(
+              value,
+              style: TextStyle(
+                color: Colors.black,
+                fontSize: 32,
+                fontWeight: FontWeight.bold,
+              ),
+            ),
           ],
         ),
       ),

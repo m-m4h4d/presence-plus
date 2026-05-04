@@ -51,10 +51,11 @@ class _TeacherProfileScreenState extends State<TeacherProfileScreen> {
       final fresh = FirebaseAuth.instance.currentUser;
 
       // Load Base64 from Firestore
-      final doc = await FirebaseFirestore.instance
-          .collection('users')
-          .doc(fresh?.uid)
-          .get();
+      final doc =
+          await FirebaseFirestore.instance
+              .collection('users')
+              .doc(fresh?.uid)
+              .get();
 
       MemoryImage? memImage;
       final base64Str = doc.data()?['profileImageBase64'] as String?;
@@ -72,9 +73,9 @@ class _TeacherProfileScreenState extends State<TeacherProfileScreen> {
     } catch (e) {
       if (!mounted) return;
       setState(() => _isLoading = false);
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('Error loading profile: $e')),
-      );
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(SnackBar(content: Text('Error loading profile: $e')));
     }
   }
 
@@ -94,9 +95,9 @@ class _TeacherProfileScreenState extends State<TeacherProfileScreen> {
       }
     } catch (e) {
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('Error picking image: $e')),
-        );
+        ScaffoldMessenger.of(
+          context,
+        ).showSnackBar(SnackBar(content: Text('Error picking image: $e')));
       }
     }
   }
@@ -118,10 +119,9 @@ class _TeacherProfileScreenState extends State<TeacherProfileScreen> {
       }
 
       // Save to Firestore users collection
-      await FirebaseFirestore.instance
-          .collection('users')
-          .doc(user.uid)
-          .set({'profileImageBase64': base64Str}, SetOptions(merge: true));
+      await FirebaseFirestore.instance.collection('users').doc(user.uid).set({
+        'profileImageBase64': base64Str,
+      }, SetOptions(merge: true));
 
       // Decode once and cache as MemoryImage
       final memImage = MemoryImage(bytes);
@@ -165,10 +165,9 @@ class _TeacherProfileScreenState extends State<TeacherProfileScreen> {
       final user = FirebaseAuth.instance.currentUser;
       if (user != null) {
         await user.updateDisplayName(_nameController.text.trim());
-        await FirebaseFirestore.instance
-            .collection('users')
-            .doc(user.uid)
-            .set({'name': _nameController.text.trim()}, SetOptions(merge: true));
+        await FirebaseFirestore.instance.collection('users').doc(user.uid).set({
+          'name': _nameController.text.trim(),
+        }, SetOptions(merge: true));
         await user.reload();
         if (!mounted) return;
         setState(() {
@@ -185,9 +184,9 @@ class _TeacherProfileScreenState extends State<TeacherProfileScreen> {
     } catch (e) {
       if (!mounted) return;
       setState(() => _isSavingName = false);
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('Error: $e')),
-      );
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(SnackBar(content: Text('Error: $e')));
     }
   }
 
@@ -203,7 +202,8 @@ class _TeacherProfileScreenState extends State<TeacherProfileScreen> {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
             content: Text(
-                'Verification email sent to ${user.email}. Check your inbox then tap "I\'ve Verified".'),
+              'Verification email sent to ${user.email}. Check your inbox then tap "I\'ve Verified".',
+            ),
             backgroundColor: Colors.green,
             duration: const Duration(seconds: 5),
           ),
@@ -230,9 +230,11 @@ class _TeacherProfileScreenState extends State<TeacherProfileScreen> {
       setState(() => _emailVerified = verified);
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
-          content: Text(verified
-              ? 'Email verified successfully!'
-              : 'Not verified yet. Click the link in your email then try again.'),
+          content: Text(
+            verified
+                ? 'Email verified successfully!'
+                : 'Not verified yet. Click the link in your email then try again.',
+          ),
           backgroundColor: verified ? Colors.green : Colors.orange,
           duration: const Duration(seconds: 4),
         ),
@@ -256,61 +258,63 @@ class _TeacherProfileScreenState extends State<TeacherProfileScreen> {
     );
     await showDialog(
       context: context,
-      builder: (ctx) => AlertDialog(
-        title: const Text('Reset Password'),
-        content: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            const Text('A reset link will be sent to:'),
-            const SizedBox(height: 12),
-            TextField(
-              controller: emailController,
-              decoration: const InputDecoration(
-                labelText: 'Email',
-                border: OutlineInputBorder(),
-              ),
-              keyboardType: TextInputType.emailAddress,
+      builder:
+          (ctx) => AlertDialog(
+            title: const Text('Reset Password'),
+            content: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                const Text('A reset link will be sent to:'),
+                const SizedBox(height: 12),
+                TextField(
+                  controller: emailController,
+                  decoration: const InputDecoration(
+                    labelText: 'Email',
+                    border: OutlineInputBorder(),
+                  ),
+                  keyboardType: TextInputType.emailAddress,
+                ),
+              ],
             ),
-          ],
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(ctx),
-            child: const Text('Cancel'),
+            actions: [
+              TextButton(
+                onPressed: () => Navigator.pop(ctx),
+                child: const Text('Cancel'),
+              ),
+              ElevatedButton(
+                onPressed: () async {
+                  final email = emailController.text.trim();
+                  if (email.isEmpty) return;
+                  try {
+                    await FirebaseAuth.instance.sendPasswordResetEmail(
+                      email: email,
+                    );
+                    if (ctx.mounted) Navigator.pop(ctx);
+                    if (mounted) {
+                      ScaffoldMessenger.of(context).showSnackBar(
+                        const SnackBar(
+                          content: Text('Password reset email sent'),
+                          backgroundColor: Colors.green,
+                        ),
+                      );
+                    }
+                  } catch (e) {
+                    if (ctx.mounted) {
+                      ScaffoldMessenger.of(
+                        ctx,
+                      ).showSnackBar(SnackBar(content: Text('Error: $e')));
+                    }
+                  }
+                },
+                child: const Text('Send Reset Link'),
+              ),
+            ],
           ),
-          ElevatedButton(
-            onPressed: () async {
-              final email = emailController.text.trim();
-              if (email.isEmpty) return;
-              try {
-                await FirebaseAuth.instance.sendPasswordResetEmail(email: email);
-                if (ctx.mounted) Navigator.pop(ctx);
-                if (mounted) {
-                  ScaffoldMessenger.of(context).showSnackBar(
-                    const SnackBar(
-                      content: Text('Password reset email sent'),
-                      backgroundColor: Colors.green,
-                    ),
-                  );
-                }
-              } catch (e) {
-                if (ctx.mounted) {
-                  ScaffoldMessenger.of(ctx).showSnackBar(
-                    SnackBar(content: Text('Error: $e')),
-                  );
-                }
-              }
-            },
-            child: const Text('Send Reset Link'),
-          ),
-        ],
-      ),
     );
   }
 
-  String _formatDate(DateTime date) =>
-      '${date.day}/${date.month}/${date.year}';
+  String _formatDate(DateTime date) => '${date.day}/${date.month}/${date.year}';
 
   // ── Build ────────────────────────────────────────────────────────────────
 
@@ -333,190 +337,206 @@ class _TeacherProfileScreenState extends State<TeacherProfileScreen> {
         ],
       ),
       drawer: const TeacherDrawer(),
-      body: _isLoading
-          ? const Center(child: CircularProgressIndicator())
-          : SingleChildScrollView(
-              padding: const EdgeInsets.all(16),
-              child: Column(
-                children: [
-                  // ── Avatar ──────────────────────────────────────────────
-                  Stack(
-                    children: [
-                      CircleAvatar(
-                        radius: 60,
-                        backgroundColor: Colors.indigo[100],
-                        backgroundImage: _selectedImage != null
-                            ? FileImage(_selectedImage!) as ImageProvider
-                            : _profileMemoryImage,
-                        child: (_profileMemoryImage == null &&
-                                _selectedImage == null)
-                            ? Text(
-                                (user?.displayName?.isNotEmpty == true
-                                        ? user!.displayName![0]
-                                        : user?.email?[0] ?? 'T')
-                                    .toUpperCase(),
-                                style: TextStyle(
-                                  fontSize: 48,
-                                  fontWeight: FontWeight.bold,
-                                  color: Colors.indigo[600],
-                                ),
-                              )
-                            : null,
-                      ),
-                      if (_isUploadingImage)
-                        Positioned.fill(
-                          child: Container(
-                            decoration: const BoxDecoration(
-                              color: Colors.black54,
-                              shape: BoxShape.circle,
-                            ),
-                            child: const Center(
-                              child: CircularProgressIndicator(
-                                  color: Colors.white),
-                            ),
-                          ),
-                        ),
-                      Positioned(
-                        bottom: 0,
-                        right: 0,
-                        child: CircleAvatar(
-                          radius: 18,
-                          backgroundColor: Colors.indigo[600],
-                          child: IconButton(
-                            icon: const Icon(Icons.camera_alt, size: 18),
-                            color: Colors.white,
-                            onPressed: _isUploadingImage ? null : _pickImage,
-                            padding: EdgeInsets.zero,
-                          ),
-                        ),
-                      ),
-                    ],
-                  ),
-
-                  const SizedBox(height: 24),
-
-                  // ── Edit form / Info cards ───────────────────────────────
-                  if (_isEditing)
-                    Form(
-                      key: _formKey,
-                      child: Column(
-                        children: [
-                          TextFormField(
-                            controller: _nameController,
-                            decoration: const InputDecoration(
-                              labelText: 'Full Name',
-                              prefixIcon: Icon(Icons.person),
-                              border: OutlineInputBorder(),
-                            ),
-                            validator: (v) =>
-                                (v == null || v.trim().isEmpty)
-                                    ? 'Please enter your name'
-                                    : null,
-                          ),
-                          const SizedBox(height: 16),
-                          Row(
-                            children: [
-                              Expanded(
-                                child: ElevatedButton(
-                                  onPressed:
-                                      _isSavingName ? null : _updateProfile,
-                                  style: ElevatedButton.styleFrom(
-                                    backgroundColor: Colors.green,
-                                    foregroundColor: Colors.white,
-                                    padding: const EdgeInsets.symmetric(
-                                        vertical: 14),
-                                  ),
-                                  child: _isSavingName
-                                      ? const SizedBox(
-                                          height: 20,
-                                          width: 20,
-                                          child: CircularProgressIndicator(
-                                              strokeWidth: 2,
-                                              color: Colors.white),
-                                        )
-                                      : const Text('Save Changes'),
-                                ),
-                              ),
-                              const SizedBox(width: 12),
-                              Expanded(
-                                child: OutlinedButton(
-                                  onPressed: _isSavingName
-                                      ? null
-                                      : () {
-                                          _loadProfile();
-                                          setState(() => _isEditing = false);
-                                        },
-                                  style: OutlinedButton.styleFrom(
-                                    padding: const EdgeInsets.symmetric(
-                                        vertical: 14),
-                                  ),
-                                  child: const Text('Cancel'),
-                                ),
-                              ),
-                            ],
-                          ),
-                        ],
-                      ),
-                    )
-                  else
-                    Column(
+      body:
+          _isLoading
+              ? const Center(child: CircularProgressIndicator())
+              : SingleChildScrollView(
+                padding: const EdgeInsets.all(16),
+                child: Column(
+                  children: [
+                    // ── Avatar ──────────────────────────────────────────────
+                    Stack(
                       children: [
-                        _buildInfoCard(
-                          icon: Icons.person,
-                          label: 'Full Name',
-                          value: user?.displayName?.isNotEmpty == true
-                              ? user!.displayName!
-                              : 'Not set',
-                          color: Colors.blue,
+                        CircleAvatar(
+                          radius: 60,
+                          backgroundColor: Colors.indigo[100],
+                          backgroundImage:
+                              _selectedImage != null
+                                  ? FileImage(_selectedImage!) as ImageProvider
+                                  : _profileMemoryImage,
+                          child:
+                              (_profileMemoryImage == null &&
+                                      _selectedImage == null)
+                                  ? Text(
+                                    (user?.displayName?.isNotEmpty == true
+                                            ? user!.displayName![0]
+                                            : user?.email?[0] ?? 'T')
+                                        .toUpperCase(),
+                                    style: TextStyle(
+                                      fontSize: 48,
+                                      fontWeight: FontWeight.bold,
+                                      color: Colors.indigo[600],
+                                    ),
+                                  )
+                                  : null,
                         ),
-                        const SizedBox(height: 12),
-                        _buildInfoCard(
-                          icon: Icons.email,
-                          label: 'Email',
-                          value: user?.email ?? 'Not set',
-                          color: Colors.green,
-                        ),
-                        const SizedBox(height: 12),
-                        _buildInfoCard(
-                          icon: _emailVerified
-                              ? Icons.verified_user
-                              : Icons.gpp_bad,
-                          label: 'Email Verified',
-                          value: _emailVerified ? 'Verified' : 'Not verified',
-                          color: _emailVerified ? Colors.green : Colors.orange,
-                        ),
-                        const SizedBox(height: 12),
-                        _buildInfoCard(
-                          icon: Icons.calendar_today,
-                          label: 'Account Created',
-                          value: user?.metadata.creationTime != null
-                              ? _formatDate(user!.metadata.creationTime!)
-                              : 'Unknown',
-                          color: Colors.purple,
+                        if (_isUploadingImage)
+                          Positioned.fill(
+                            child: Container(
+                              decoration: const BoxDecoration(
+                                color: Colors.black54,
+                                shape: BoxShape.circle,
+                              ),
+                              child: const Center(
+                                child: CircularProgressIndicator(
+                                  color: Colors.white,
+                                ),
+                              ),
+                            ),
+                          ),
+                        Positioned(
+                          bottom: 0,
+                          right: 0,
+                          child: CircleAvatar(
+                            radius: 18,
+                            backgroundColor: Colors.indigo[600],
+                            child: IconButton(
+                              icon: const Icon(Icons.camera_alt, size: 18),
+                              color: Colors.white,
+                              onPressed: _isUploadingImage ? null : _pickImage,
+                              padding: EdgeInsets.zero,
+                            ),
+                          ),
                         ),
                       ],
                     ),
 
-                  const SizedBox(height: 24),
+                    const SizedBox(height: 24),
 
-                  // ── Email verification card ──────────────────────────────
-                  _buildEmailVerificationCard(user),
+                    // ── Edit form / Info cards ───────────────────────────────
+                    if (_isEditing)
+                      Form(
+                        key: _formKey,
+                        child: Column(
+                          children: [
+                            TextFormField(
+                              controller: _nameController,
+                              decoration: const InputDecoration(
+                                labelText: 'Full Name',
+                                prefixIcon: Icon(Icons.person),
+                                border: OutlineInputBorder(),
+                              ),
+                              validator:
+                                  (v) =>
+                                      (v == null || v.trim().isEmpty)
+                                          ? 'Please enter your name'
+                                          : null,
+                            ),
+                            const SizedBox(height: 16),
+                            Row(
+                              children: [
+                                Expanded(
+                                  child: ElevatedButton(
+                                    onPressed:
+                                        _isSavingName ? null : _updateProfile,
+                                    style: ElevatedButton.styleFrom(
+                                      backgroundColor: Colors.green,
+                                      foregroundColor: Colors.white,
+                                      padding: const EdgeInsets.symmetric(
+                                        vertical: 14,
+                                      ),
+                                    ),
+                                    child:
+                                        _isSavingName
+                                            ? const SizedBox(
+                                              height: 20,
+                                              width: 20,
+                                              child: CircularProgressIndicator(
+                                                strokeWidth: 2,
+                                                color: Colors.white,
+                                              ),
+                                            )
+                                            : const Text('Save Changes'),
+                                  ),
+                                ),
+                                const SizedBox(width: 12),
+                                Expanded(
+                                  child: OutlinedButton(
+                                    onPressed:
+                                        _isSavingName
+                                            ? null
+                                            : () {
+                                              _loadProfile();
+                                              setState(
+                                                () => _isEditing = false,
+                                              );
+                                            },
+                                    style: OutlinedButton.styleFrom(
+                                      padding: const EdgeInsets.symmetric(
+                                        vertical: 14,
+                                      ),
+                                    ),
+                                    child: const Text('Cancel'),
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ],
+                        ),
+                      )
+                    else
+                      Column(
+                        children: [
+                          _buildInfoCard(
+                            icon: Icons.person,
+                            label: 'Full Name',
+                            value:
+                                user?.displayName?.isNotEmpty == true
+                                    ? user!.displayName!
+                                    : 'Not set',
+                            color: Colors.blue,
+                          ),
+                          const SizedBox(height: 12),
+                          _buildInfoCard(
+                            icon: Icons.email,
+                            label: 'Email',
+                            value: user?.email ?? 'Not set',
+                            color: Colors.green,
+                          ),
+                          const SizedBox(height: 12),
+                          _buildInfoCard(
+                            icon:
+                                _emailVerified
+                                    ? Icons.verified_user
+                                    : Icons.gpp_bad,
+                            label: 'Email Verified',
+                            value: _emailVerified ? 'Verified' : 'Not verified',
+                            color:
+                                _emailVerified ? Colors.green : Colors.orange,
+                          ),
+                          const SizedBox(height: 12),
+                          _buildInfoCard(
+                            icon: Icons.calendar_today,
+                            label: 'Account Created',
+                            value:
+                                user?.metadata.creationTime != null
+                                    ? _formatDate(user!.metadata.creationTime!)
+                                    : 'Unknown',
+                            color: Colors.purple,
+                          ),
+                        ],
+                      ),
 
-                  const SizedBox(height: 12),
+                    const SizedBox(height: 24),
 
-                  // ── Change password ──────────────────────────────────────
-                  _buildActionCard(
-                    icon: Icons.lock_reset,
-                    title: 'Change Password',
-                    subtitle: 'Send a password reset link to your email',
-                    color: Colors.orange,
-                    onTap: _showChangePasswordDialog,
-                  ),
+                    // ── Email verification card ──────────────────────────────
+                    _buildEmailVerificationCard(user),
 
-                  const SizedBox(height: 24),
-                ],
+                    const SizedBox(height: 12),
+
+                    // ── Change password ──────────────────────────────────────
+                    _buildActionCard(
+                      icon: Icons.lock_reset,
+                      title: 'Change Password',
+                      subtitle: 'Send a password reset link to your email',
+                      color: Colors.orange,
+                      onTap: _showChangePasswordDialog,
+                    ),
+
+                    const SizedBox(height: 24),
+                  ],
+                ),
               ),
-            ),
     );
   }
 
@@ -539,26 +559,32 @@ class _TeacherProfileScreenState extends State<TeacherProfileScreen> {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Text('Email Verified',
-                      style: TextStyle(
-                          fontWeight: FontWeight.bold,
-                          color: Colors.green[800],
-                          fontSize: 15)),
-                  Text(user?.email ?? '',
-                      style:
-                          TextStyle(color: Colors.green[700], fontSize: 13)),
+                  Text(
+                    'Email Verified',
+                    style: TextStyle(
+                      fontWeight: FontWeight.bold,
+                      color: Colors.green[800],
+                      fontSize: 15,
+                    ),
+                  ),
+                  Text(
+                    user?.email ?? '',
+                    style: TextStyle(color: Colors.green[700], fontSize: 13),
+                  ),
                 ],
               ),
             ),
             TextButton.icon(
               onPressed:
                   _isCheckingVerification ? null : _checkVerificationStatus,
-              icon: _isCheckingVerification
-                  ? const SizedBox(
-                      width: 14,
-                      height: 14,
-                      child: CircularProgressIndicator(strokeWidth: 2))
-                  : const Icon(Icons.refresh, size: 16),
+              icon:
+                  _isCheckingVerification
+                      ? const SizedBox(
+                        width: 14,
+                        height: 14,
+                        child: CircularProgressIndicator(strokeWidth: 2),
+                      )
+                      : const Icon(Icons.refresh, size: 16),
               label: const Text('Refresh'),
             ),
           ],
@@ -578,14 +604,20 @@ class _TeacherProfileScreenState extends State<TeacherProfileScreen> {
         children: [
           Row(
             children: [
-              Icon(Icons.warning_amber_rounded,
-                  color: Colors.amber[700], size: 22),
+              Icon(
+                Icons.warning_amber_rounded,
+                color: Colors.amber[700],
+                size: 22,
+              ),
               const SizedBox(width: 8),
-              Text('Email Not Verified',
-                  style: TextStyle(
-                      fontWeight: FontWeight.bold,
-                      color: Colors.amber[900],
-                      fontSize: 15)),
+              Text(
+                'Email Not Verified',
+                style: TextStyle(
+                  fontWeight: FontWeight.bold,
+                  color: Colors.amber[900],
+                  fontSize: 15,
+                ),
+              ),
             ],
           ),
           const SizedBox(height: 6),
@@ -598,16 +630,19 @@ class _TeacherProfileScreenState extends State<TeacherProfileScreen> {
             children: [
               Expanded(
                 child: ElevatedButton.icon(
-                  onPressed: _isSendingVerification
-                      ? null
-                      : _sendVerificationEmail,
-                  icon: _isSendingVerification
-                      ? const SizedBox(
-                          width: 16,
-                          height: 16,
-                          child: CircularProgressIndicator(
-                              strokeWidth: 2, color: Colors.white))
-                      : const Icon(Icons.mark_email_read, size: 18),
+                  onPressed:
+                      _isSendingVerification ? null : _sendVerificationEmail,
+                  icon:
+                      _isSendingVerification
+                          ? const SizedBox(
+                            width: 16,
+                            height: 16,
+                            child: CircularProgressIndicator(
+                              strokeWidth: 2,
+                              color: Colors.white,
+                            ),
+                          )
+                          : const Icon(Icons.mark_email_read, size: 18),
                   label: const Text('Send Email'),
                   style: ElevatedButton.styleFrom(
                     backgroundColor: Colors.amber[700],
@@ -619,15 +654,16 @@ class _TeacherProfileScreenState extends State<TeacherProfileScreen> {
               const SizedBox(width: 10),
               Expanded(
                 child: OutlinedButton.icon(
-                  onPressed: _isCheckingVerification
-                      ? null
-                      : _checkVerificationStatus,
-                  icon: _isCheckingVerification
-                      ? const SizedBox(
-                          width: 14,
-                          height: 14,
-                          child: CircularProgressIndicator(strokeWidth: 2))
-                      : const Icon(Icons.check_circle_outline, size: 16),
+                  onPressed:
+                      _isCheckingVerification ? null : _checkVerificationStatus,
+                  icon:
+                      _isCheckingVerification
+                          ? const SizedBox(
+                            width: 14,
+                            height: 14,
+                            child: CircularProgressIndicator(strokeWidth: 2),
+                          )
+                          : const Icon(Icons.check_circle_outline, size: 16),
                   label: const Text("I've Verified"),
                   style: OutlinedButton.styleFrom(
                     padding: const EdgeInsets.symmetric(vertical: 12),
@@ -671,13 +707,18 @@ class _TeacherProfileScreenState extends State<TeacherProfileScreen> {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text(label,
-                    style:
-                        TextStyle(fontSize: 12, color: Colors.grey[600])),
+                Text(
+                  label,
+                  style: TextStyle(fontSize: 12, color: Colors.grey[600]),
+                ),
                 const SizedBox(height: 4),
-                Text(value,
-                    style: const TextStyle(
-                        fontSize: 15, fontWeight: FontWeight.w600)),
+                Text(
+                  value,
+                  style: const TextStyle(
+                    fontSize: 15,
+                    fontWeight: FontWeight.w600,
+                  ),
+                ),
               ],
             ),
           ),
@@ -715,18 +756,22 @@ class _TeacherProfileScreenState extends State<TeacherProfileScreen> {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Text(title,
-                        style: const TextStyle(
-                            fontSize: 16, fontWeight: FontWeight.bold)),
+                    Text(
+                      title,
+                      style: const TextStyle(
+                        fontSize: 16,
+                        fontWeight: FontWeight.bold,
+                      ),
+                    ),
                     const SizedBox(height: 4),
-                    Text(subtitle,
-                        style: TextStyle(
-                            fontSize: 13, color: Colors.grey[600])),
+                    Text(
+                      subtitle,
+                      style: TextStyle(fontSize: 13, color: Colors.grey[600]),
+                    ),
                   ],
                 ),
               ),
-              Icon(Icons.arrow_forward_ios,
-                  size: 16, color: Colors.grey[400]),
+              Icon(Icons.arrow_forward_ios, size: 16, color: Colors.grey[400]),
             ],
           ),
         ),

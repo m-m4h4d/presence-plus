@@ -11,9 +11,7 @@ class StudentScanService {
   bool get isScanning => _isScanning;
 
   Future<bool> requestPermissions() async {
-    List<Permission> permissions = [
-      Permission.location,
-    ];
+    List<Permission> permissions = [Permission.location];
 
     if (Platform.isAndroid) {
       permissions.addAll([
@@ -56,7 +54,8 @@ class StudentScanService {
       }
 
       debugPrint(
-          'StudentScan: Starting scan. Looking for device named: "$teacherDeviceName"');
+        'StudentScan: Starting scan. Looking for device named: "$teacherDeviceName"',
+      );
       _isScanning = true;
 
       // Stop any existing scan first
@@ -66,8 +65,9 @@ class StudentScanService {
       }
 
       // Subscribe BEFORE starting scan to avoid missing early results
-      _scanSubscription =
-          FlutterBluePlus.scanResults.listen((List<ScanResult> results) {
+      _scanSubscription = FlutterBluePlus.scanResults.listen((
+        List<ScanResult> results,
+      ) {
         for (final result in results) {
           // Read device name from scan result (populated from scan response)
           final advName = result.advertisementData.advName.trim();
@@ -78,17 +78,19 @@ class StudentScanService {
 
           // Log every device so we can debug
           debugPrint(
-              '📡 [${result.device.remoteId}] '
-              'advName: "$advName" | platformName: "$platformName" | '
-              'UUIDs: ${result.advertisementData.serviceUuids} | '
-              'MfgData: ${result.advertisementData.manufacturerData}');
+            '📡 [${result.device.remoteId}] '
+            'advName: "$advName" | platformName: "$platformName" | '
+            'UUIDs: ${result.advertisementData.serviceUuids} | '
+            'MfgData: ${result.advertisementData.manufacturerData}',
+          );
 
           // Match against the teacher's device name from Firebase
           if (deviceName.isNotEmpty &&
               deviceName.toLowerCase() ==
                   teacherDeviceName.trim().toLowerCase()) {
             debugPrint(
-                '✅ StudentScan: Found Teacher device "$deviceName"! Marking attendance.');
+              '✅ StudentScan: Found Teacher device "$deviceName"! Marking attendance.',
+            );
             stopScanning();
             onFound();
             return;
@@ -97,9 +99,7 @@ class StudentScanService {
       });
 
       // Start active scan (no timeout — UI layer handles the 30s timeout)
-      await FlutterBluePlus.startScan(
-        continuousUpdates: true,
-      );
+      await FlutterBluePlus.startScan(continuousUpdates: true);
 
       return true;
     } catch (e) {

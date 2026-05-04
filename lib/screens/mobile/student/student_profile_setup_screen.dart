@@ -7,7 +7,8 @@ class StudentProfileSetupScreen extends StatefulWidget {
   const StudentProfileSetupScreen({super.key});
 
   @override
-  State<StudentProfileSetupScreen> createState() => _StudentProfileSetupScreenState();
+  State<StudentProfileSetupScreen> createState() =>
+      _StudentProfileSetupScreenState();
 }
 
 class _StudentProfileSetupScreenState extends State<StudentProfileSetupScreen> {
@@ -30,7 +31,8 @@ class _StudentProfileSetupScreenState extends State<StudentProfileSetupScreen> {
         email: user.email ?? '',
         name: _nameController.text.trim(),
         rollNumber: _rollNumberController.text.trim(),
-        bluetoothDeviceId: '', // No longer needed - using BLE advertising with userId
+        bluetoothDeviceId:
+            '', // No longer needed - using BLE advertising with userId
       );
 
       if (mounted) {
@@ -42,10 +44,7 @@ class _StudentProfileSetupScreenState extends State<StudentProfileSetupScreen> {
     } catch (e) {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text('Error: $e'),
-            backgroundColor: Colors.red,
-          ),
+          SnackBar(content: Text('Error: $e'), backgroundColor: Colors.red),
         );
       }
     } finally {
@@ -118,11 +117,18 @@ class _StudentProfileSetupScreenState extends State<StudentProfileSetupScreen> {
                 ),
                 child: Column(
                   children: [
-                    Icon(Icons.bluetooth_connected, color: Colors.green[600], size: 40),
+                    Icon(
+                      Icons.bluetooth_connected,
+                      color: Colors.green[600],
+                      size: 40,
+                    ),
                     const SizedBox(height: 12),
                     const Text(
                       'Automatic Bluetooth Detection',
-                      style: TextStyle(fontWeight: FontWeight.bold, fontSize: 16),
+                      style: TextStyle(
+                        fontWeight: FontWeight.bold,
+                        fontSize: 16,
+                      ),
                     ),
                     const SizedBox(height: 8),
                     const Text(
@@ -144,19 +150,25 @@ class _StudentProfileSetupScreenState extends State<StudentProfileSetupScreen> {
                     borderRadius: BorderRadius.circular(8),
                   ),
                 ),
-                child: _isLoading
-                    ? const SizedBox(
-                        height: 20,
-                        width: 20,
-                        child: CircularProgressIndicator(
-                          strokeWidth: 2,
-                          valueColor: AlwaysStoppedAnimation<Color>(Colors.white),
+                child:
+                    _isLoading
+                        ? const SizedBox(
+                          height: 20,
+                          width: 20,
+                          child: CircularProgressIndicator(
+                            strokeWidth: 2,
+                            valueColor: AlwaysStoppedAnimation<Color>(
+                              Colors.white,
+                            ),
+                          ),
+                        )
+                        : const Text(
+                          'Save Profile',
+                          style: TextStyle(
+                            fontSize: 16,
+                            fontWeight: FontWeight.bold,
+                          ),
                         ),
-                      )
-                    : const Text(
-                        'Save Profile',
-                        style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold),
-                      ),
               ),
             ],
           ),

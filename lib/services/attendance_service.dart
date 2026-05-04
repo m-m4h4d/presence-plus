@@ -13,9 +13,6 @@ import '../models/student_profile.dart';
 class AttendanceService {
   final FirebaseFirestore _firestore = FirebaseFirestore.instance;
 
-  /// Create a new attendance session.
-  /// [teacherDeviceName] is the Bluetooth adapter name of the teacher's phone,
-  /// used by students to identify the teacher's BLE beacon.
   Future<Map<String, dynamic>> createSession({
     required String classId,
     required String className,
@@ -27,7 +24,7 @@ class AttendanceService {
   }) async {
     final sessionDoc = _firestore.collection('attendance_sessions').doc();
     final sessionUuid = const Uuid().v4();
-    
+
     final sessionMap = {
       'id': sessionDoc.id,
       'classId': classId,
@@ -49,12 +46,13 @@ class AttendanceService {
     // Create attendance records for all students (initially absent)
     final batch = _firestore.batch();
     for (var student in students) {
-      final recordDoc = _firestore
-          .collection('attendance_sessions')
-          .doc(sessionDoc.id)
-          .collection('records')
-          .doc();
-      
+      final recordDoc =
+          _firestore
+              .collection('attendance_sessions')
+              .doc(sessionDoc.id)
+              .collection('records')
+              .doc();
+
       final record = AttendanceRecordV2(
         id: recordDoc.id,
         sessionId: sessionDoc.id,
@@ -63,21 +61,22 @@ class AttendanceService {
         rollNumber: student.rollNumber,
         status: 'absent',
       );
-      
+
       batch.set(recordDoc, record.toMap());
     }
-    
+
     await batch.commit();
     return sessionMap;
   }
 
   /// Get attendance records for a session
   Future<List<AttendanceRecordV2>> getSessionRecords(String sessionId) async {
-    final snapshot = await _firestore
-        .collection('attendance_sessions')
-        .doc(sessionId)
-        .collection('records')
-        .get();
+    final snapshot =
+        await _firestore
+            .collection('attendance_sessions')
+            .doc(sessionId)
+            .collection('records')
+            .get();
 
     return snapshot.docs
         .map((doc) => AttendanceRecordV2.fromMap(doc.data(), doc.id))
@@ -91,12 +90,13 @@ class AttendanceService {
     String markingMethod = 'manual',
     int? signalStrength,
   }) async {
-    final recordsSnapshot = await _firestore
-        .collection('attendance_sessions')
-        .doc(sessionId)
-        .collection('records')
-        .where('studentId', isEqualTo: studentId)
-        .get();
+    final recordsSnapshot =
+        await _firestore
+            .collection('attendance_sessions')
+            .doc(sessionId)
+            .collection('records')
+            .where('studentId', isEqualTo: studentId)
+            .get();
 
     if (recordsSnapshot.docs.isEmpty) return;
 
@@ -117,12 +117,13 @@ class AttendanceService {
     required String sessionId,
     required String studentId,
   }) async {
-    final recordsSnapshot = await _firestore
-        .collection('attendance_sessions')
-        .doc(sessionId)
-        .collection('records')
-        .where('studentId', isEqualTo: studentId)
-        .get();
+    final recordsSnapshot =
+        await _firestore
+            .collection('attendance_sessions')
+            .doc(sessionId)
+            .collection('records')
+            .where('studentId', isEqualTo: studentId)
+            .get();
 
     if (recordsSnapshot.docs.isEmpty) return;
 
@@ -159,27 +160,32 @@ class AttendanceService {
 
   /// Get attendance session
   Future<AttendanceSession?> getSession(String sessionId) async {
-    final doc = await _firestore.collection('attendance_sessions').doc(sessionId).get();
-    
+    final doc =
+        await _firestore.collection('attendance_sessions').doc(sessionId).get();
+
     if (!doc.exists) return null;
-    
+
     return AttendanceSession.fromMap(doc.data()!, doc.id);
   }
 
   /// Get active session for student — returns sessionId, sessionUuid, and teacherDeviceName
-  Future<Map<String, dynamic>?> getActiveSessionForStudent(String studentId) async {
+  Future<Map<String, dynamic>?> getActiveSessionForStudent(
+    String studentId,
+  ) async {
     try {
-      final sessionsSnapshot = await _firestore
-          .collection('attendance_sessions')
-          .where('status', isEqualTo: 'active')
-          .get();
-          
+      final sessionsSnapshot =
+          await _firestore
+              .collection('attendance_sessions')
+              .where('status', isEqualTo: 'active')
+              .get();
+
       for (var doc in sessionsSnapshot.docs) {
-        final recordSnapshot = await doc.reference
-            .collection('records')
-            .where('studentId', isEqualTo: studentId)
-            .get();
-            
+        final recordSnapshot =
+            await doc.reference
+                .collection('records')
+                .where('studentId', isEqualTo: studentId)
+                .get();
+
         if (recordSnapshot.docs.isNotEmpty) {
           final data = doc.data();
           if (data.containsKey('sessionUuid')) {
@@ -200,14 +206,16 @@ class AttendanceService {
   /// Get active session for a specific class — returns sessionId, sessionUuid, and teacherDeviceName
   Future<Map<String, dynamic>?> getActiveSessionForClass(String classId) async {
     try {
-      final sessionsSnapshot = await _firestore
-          .collection('attendance_sessions')
-          .where('status', isEqualTo: 'active')
-          .get();
-          
-      var classSessions = sessionsSnapshot.docs
-          .where((doc) => doc.data()['classId'] == classId)
-          .toList();
+      final sessionsSnapshot =
+          await _firestore
+              .collection('attendance_sessions')
+              .where('status', isEqualTo: 'active')
+              .get();
+
+      var classSessions =
+          sessionsSnapshot.docs
+              .where((doc) => doc.data()['classId'] == classId)
+              .toList();
 
       if (classSessions.isNotEmpty) {
         classSessions.sort((a, b) {
@@ -233,12 +241,15 @@ class AttendanceService {
   }
 
   /// Get all attendance sessions for a class
-  Future<List<AttendanceSession>> getClassAttendanceHistory(String classId) async {
-    final snapshot = await _firestore
-        .collection('attendance_sessions')
-        .where('classId', isEqualTo: classId)
-        .orderBy('startTime', descending: true)
-        .get();
+  Future<List<AttendanceSession>> getClassAttendanceHistory(
+    String classId,
+  ) async {
+    final snapshot =
+        await _firestore
+            .collection('attendance_sessions')
+            .where('classId', isEqualTo: classId)
+            .orderBy('startTime', descending: true)
+            .get();
 
     return snapshot.docs
         .map((doc) => AttendanceSession.fromMap(doc.data(), doc.id))
@@ -255,13 +266,11 @@ class AttendanceService {
 
     for (var session in sessions) {
       final records = await getSessionRecords(session.id);
-      final studentRecord = records.where((r) => r.studentId == studentId).firstOrNull;
-      
+      final studentRecord =
+          records.where((r) => r.studentId == studentId).firstOrNull;
+
       if (studentRecord != null) {
-        history.add({
-          'session': session,
-          'record': studentRecord,
-        });
+        history.add({'session': session, 'record': studentRecord});
       }
     }
 
@@ -277,7 +286,7 @@ class AttendanceService {
     if (session == null) throw Exception('Session not found');
 
     final records = await getSessionRecords(sessionId);
-    
+
     // Sort records by roll number
     records.sort((a, b) => a.rollNumber.compareTo(b.rollNumber));
 
@@ -301,7 +310,7 @@ class AttendanceService {
         record.studentName,
         record.status.toUpperCase(),
         record.markingMethod.toUpperCase(),
-        record.markedAt != null 
+        record.markedAt != null
             ? DateFormat('yyyy-MM-dd HH:mm:ss').format(record.markedAt!)
             : 'N/A',
         record.signalStrength?.toString() ?? 'N/A',
@@ -320,7 +329,10 @@ class AttendanceService {
       ['Total Students', session.totalStudents.toString()],
       ['Present', session.presentCount.toString()],
       ['Absent', session.absentCount.toString()],
-      ['Attendance %', '${((session.presentCount / session.totalStudents) * 100).toStringAsFixed(1)}%'],
+      [
+        'Attendance %',
+        '${((session.presentCount / session.totalStudents) * 100).toStringAsFixed(1)}%',
+      ],
     ]);
 
     // Convert to CSV string
@@ -328,7 +340,8 @@ class AttendanceService {
 
     // Save to file
     final directory = await getApplicationDocumentsDirectory();
-    final fileName = 'attendance_${session.className}_${session.section}_${DateFormat('yyyyMMdd_HHmmss').format(session.startTime)}.csv';
+    final fileName =
+        'attendance_${session.className}_${session.section}_${DateFormat('yyyyMMdd_HHmmss').format(session.startTime)}.csv';
     final filePath = '${directory.path}/$fileName';
     final file = File(filePath);
     await file.writeAsString(csv);
@@ -338,7 +351,8 @@ class AttendanceService {
       await Share.shareXFiles(
         [XFile(filePath)],
         subject: 'Attendance Report - ${session.className} ${session.section}',
-        text: 'Attendance report for ${session.className} (${session.section}) on ${DateFormat('yyyy-MM-dd').format(session.startTime)}',
+        text:
+            'Attendance report for ${session.className} (${session.section}) on ${DateFormat('yyyy-MM-dd').format(session.startTime)}',
       );
     }
 
@@ -351,21 +365,29 @@ class AttendanceService {
     bool shareFile = true,
   }) async {
     final sessions = await getClassAttendanceHistory(classId);
-    
+
     if (sessions.isEmpty) throw Exception('No attendance sessions found');
 
     final firstSession = sessions.first;
-    
+
     // Get all students from the first session
     final firstRecords = await getSessionRecords(firstSession.id);
-    final students = firstRecords.map((r) => {
-      'rollNumber': r.rollNumber,
-      'name': r.studentName,
-      'studentId': r.studentId,
-    }).toList();
+    final students =
+        firstRecords
+            .map(
+              (r) => {
+                'rollNumber': r.rollNumber,
+                'name': r.studentName,
+                'studentId': r.studentId,
+              },
+            )
+            .toList();
 
     // Sort by roll number
-    students.sort((a, b) => a['rollNumber'].toString().compareTo(b['rollNumber'].toString()));
+    students.sort(
+      (a, b) =>
+          a['rollNumber'].toString().compareTo(b['rollNumber'].toString()),
+    );
 
     // Create CSV header
     List<List<dynamic>> csvData = [
@@ -381,10 +403,7 @@ class AttendanceService {
 
     // Create data rows
     for (var student in students) {
-      List<dynamic> row = [
-        student['rollNumber'],
-        student['name'],
-      ];
+      List<dynamic> row = [student['rollNumber'], student['name']];
 
       int totalPresent = 0;
       int totalSessions = sessions.length;
@@ -392,8 +411,11 @@ class AttendanceService {
       // Add attendance status for each session
       for (var session in sessions) {
         final records = await getSessionRecords(session.id);
-        final studentRecord = records.where((r) => r.studentId == student['studentId']).firstOrNull;
-        
+        final studentRecord =
+            records
+                .where((r) => r.studentId == student['studentId'])
+                .firstOrNull;
+
         if (studentRecord != null) {
           row.add(studentRecord.status == 'present' ? 'P' : 'A');
           if (studentRecord.status == 'present') totalPresent++;
@@ -415,7 +437,8 @@ class AttendanceService {
 
     // Save to file
     final directory = await getApplicationDocumentsDirectory();
-    final fileName = 'attendance_history_${firstSession.className}_${firstSession.section}_${DateFormat('yyyyMMdd_HHmmss').format(DateTime.now())}.csv';
+    final fileName =
+        'attendance_history_${firstSession.className}_${firstSession.section}_${DateFormat('yyyyMMdd_HHmmss').format(DateTime.now())}.csv';
     final filePath = '${directory.path}/$fileName';
     final file = File(filePath);
     await file.writeAsString(csv);
@@ -424,8 +447,10 @@ class AttendanceService {
     if (shareFile) {
       await Share.shareXFiles(
         [XFile(filePath)],
-        subject: 'Attendance History - ${firstSession.className} ${firstSession.section}',
-        text: 'Complete attendance history for ${firstSession.className} (${firstSession.section})',
+        subject:
+            'Attendance History - ${firstSession.className} ${firstSession.section}',
+        text:
+            'Complete attendance history for ${firstSession.className} (${firstSession.section})',
       );
     }
 
