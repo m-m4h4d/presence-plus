@@ -70,7 +70,11 @@ class _TakeAttendanceScreenState extends State<TakeAttendanceScreen> {
       }
 
       debugPrint('Creating attendance session...');
-      // Create attendance session
+      // Read this device's Bluetooth name — students will scan for it
+      final teacherDeviceName = await _broadcastService.getAdapterName();
+      debugPrint('Teacher BT name: "$teacherDeviceName"');
+
+      // Create attendance session (saves teacherDeviceName to Firebase)
       final sessionData = await AttendanceService().createSession(
         classId: widget.classModel.id,
         className: widget.classModel.className,
@@ -78,6 +82,7 @@ class _TakeAttendanceScreenState extends State<TakeAttendanceScreen> {
         teacherId: widget.classModel.teacherId,
         teacherName: widget.classModel.teacherName,
         students: students,
+        teacherDeviceName: teacherDeviceName,
       );
       final sessionId = sessionData['id'];
       final sessionUuid = sessionData['sessionUuid'];

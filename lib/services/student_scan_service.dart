@@ -1,13 +1,13 @@
 import 'dart:async';
+import 'dart:io';
 import 'package:flutter/foundation.dart';
 import 'package:flutter_blue_plus/flutter_blue_plus.dart';
 import 'package:permission_handler/permission_handler.dart';
-import 'dart:io';
 
 class StudentScanService {
   StreamSubscription<List<ScanResult>>? _scanSubscription;
   bool _isScanning = false;
-  
+
   bool get isScanning => _isScanning;
 
   Future<bool> requestPermissions() async {
@@ -40,10 +40,11 @@ class StudentScanService {
     }
   }
 
-  /// Start scanning for the specific class session UUID.
-  /// Calls [onFound] exactly once when the teacher's signal is detected.
+  /// Scans for the teacher's device by matching the [teacherDeviceName]
+  /// stored in Firebase against the advertised BLE device name.
   Future<bool> startScanning({
     required String sessionUuid,
+    required String teacherDeviceName,
     required Function() onFound,
   }) async {
     if (_isScanning) return true;
@@ -54,49 +55,51 @@ class StudentScanService {
         return false;
       }
 
-      debugPrint('StudentScan: Starting scan for session UUID: $sessionUuid');
+      debugPrint(
+          'StudentScan: Starting scan. Looking for device named: "$teacherDeviceName"');
       _isScanning = true;
 
-      // Stop any existing scans
+      // Stop any existing scan first
       if (FlutterBluePlus.isScanningNow) {
         await FlutterBluePlus.stopScan();
+        await Future.delayed(const Duration(milliseconds: 300));
       }
 
-      final String shortId = sessionUuid.replaceAll('-', '').substring(0, 16);
-      final List<int> targetBytes = shortId.codeUnits;
+      // Subscribe BEFORE starting scan to avoid missing early results
+      _scanSubscription =
+          FlutterBluePlus.scanResults.listen((List<ScanResult> results) {
+        for (final result in results) {
+          // Read device name from scan result (populated from scan response)
+          final advName = result.advertisementData.advName.trim();
+          final platformName = result.device.platformName.trim();
 
-      // Listen to scan results
-      _scanSubscription = FlutterBluePlus.scanResults.listen((results) {
-        for (ScanResult r in results) {
-          final mData = r.advertisementData.manufacturerData;
-          if (mData.isNotEmpty) {
-            debugPrint('📡 Manufacturer Data from ${r.device.remoteId}: $mData');
-          }
-          
-          if (mData.containsKey(0x1234)) {
-            final List<int> bytes = mData[0x1234]!;
-            if (bytes.length >= 16) {
-              bool match = true;
-              for (int i = 0; i < 16; i++) {
-                if (bytes[i] != targetBytes[i]) {
-                  match = false;
-                  break;
-                }
-              }
-              
-              if (match) {
-                debugPrint('✅ StudentScan: Found Teacher Session via Manufacturer Data!');
-                stopScanning();
-                onFound();
-                break;
-              }
-            }
+          // Use whichever name is non-empty
+          final deviceName = advName.isNotEmpty ? advName : platformName;
+
+          // Log every device so we can debug
+          debugPrint(
+              '📡 [${result.device.remoteId}] '
+              'advName: "$advName" | platformName: "$platformName" | '
+              'UUIDs: ${result.advertisementData.serviceUuids} | '
+              'MfgData: ${result.advertisementData.manufacturerData}');
+
+          // Match against the teacher's device name from Firebase
+          if (deviceName.isNotEmpty &&
+              deviceName.toLowerCase() ==
+                  teacherDeviceName.trim().toLowerCase()) {
+            debugPrint(
+                '✅ StudentScan: Found Teacher device "$deviceName"! Marking attendance.');
+            stopScanning();
+            onFound();
+            return;
           }
         }
       });
 
-      // Start the scan without a timeout here (we will handle timeout in the UI)
-      await FlutterBluePlus.startScan();
+      // Start active scan (no timeout — UI layer handles the 30s timeout)
+      await FlutterBluePlus.startScan(
+        continuousUpdates: true,
+      );
 
       return true;
     } catch (e) {
@@ -109,8 +112,9 @@ class StudentScanService {
   Future<void> stopScanning() async {
     if (_isScanning) {
       try {
-        await FlutterBluePlus.stopScan();
         await _scanSubscription?.cancel();
+        _scanSubscription = null;
+        await FlutterBluePlus.stopScan();
         _isScanning = false;
         debugPrint('StudentScan: Stopped scanning');
       } catch (e) {
