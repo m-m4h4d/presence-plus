@@ -178,6 +178,7 @@ h1 {
     background: transparent;
     color: var(--primary);
     border: 2px solid var(--primary);
+    box-shadow: 0 4px 15px rgba(63, 81, 181, 0.4);
 }
 
 .btn-outline:hover {
