@@ -163,29 +163,46 @@ h1 {
     cursor: pointer;
 }
 
-.btn-primary {
-    background: var(--primary);
-    color: white;
-    box-shadow: 0 4px 15px rgba(63, 81, 181, 0.4);
-}
-
-.btn-primary:hover {
-    transform: translateY(-3px);
-    box-shadow: 0 6px 20px rgba(63, 81, 181, 0.6);
-}
-
-.btn-outline {
+.btn-github {
     background: transparent;
     color: var(--primary);
     border: 2px solid var(--primary);
     box-shadow: 0 4px 15px rgba(63, 81, 181, 0.4);
 }
 
-.btn-outline:hover {
+.btn-github:hover {
     background: var(--primary);
     color: white;
     transform: translateY(-3px);
-    box-shadow: 0 6px 20px rgba(63, 81, 181, 0.4);
+    box-shadow: 0 6px 20px rgba(63, 81, 181, 0.6);
+}
+
+.btn-youtube {
+    background: transparent;
+    color: #FF0000;
+    border: 2px solid #FF0000;
+    box-shadow: 0 4px 15px rgba(255, 0, 0, 0.4);
+}
+
+.btn-youtube:hover {
+    background: #FF0000;
+    color: white;
+    transform: translateY(-3px);
+    box-shadow: 0 6px 20px rgba(255, 0, 0, 0.4);
+}
+
+.btn-apk {
+    background: transparent;
+    color: #4CAF50;
+    border: 2px solid #4CAF50;
+    box-shadow: 0 4px 15px rgba(76, 175, 80, 0.2);
+}
+
+.btn-apk:hover {
+    background: #4CAF50;
+    color: white;
+    transform: translateY(-3px);
+    box-shadow: 0 6px 20px rgba(76, 175, 80, 0.4);
 }
 
 /* Architecture Section */
