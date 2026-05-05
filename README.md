@@ -2,6 +2,11 @@
 
 A new bluetooth_attendanceFlutter project. Presence+ - An Enhanced Bluetooth-Based Attendance System with ERP (Odoo) Integration. BS Computer Science Final Year Defense Project by Muhammad Mahad - 408576 and Muhammad Fahad - 405409 supervised by Dr. Muhammad Khuram Shahzad at School of Electrical Engineering & Computer Science (SEECS) - National University of Sciences and Technology (NUST).
 
+![License](https://img.shields.io/badge/License-MIT-green)
+![Platform](https://img.shields.io/badge/Platform-Android-orange)
+![Flutter](https://img.shields.io/badge/Flutter-Framework-blue)
+![Firebase](https://img.shields.io/badge/Backend-Firebase-red)
+
 ## Overview
 
 Presence+ is an innovative **Bluetooth-based attendance system** designed to automate and streamline the attendance tracking process for educational institutions. Leveraging the power of Bluetooth Low Energy (BLE), the system enables seamless and secure attendance marking for students while providing real-time analytics and reporting capabilities for teachers and administrators.
