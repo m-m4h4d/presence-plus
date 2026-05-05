@@ -11,6 +11,8 @@ A new bluetooth_attendanceFlutter project. Presence+ - An Enhanced Bluetooth-Bas
 
 Presence+ is an innovative **Bluetooth-based attendance system** designed to automate and streamline the attendance tracking process for educational institutions. Leveraging the power of Bluetooth Low Energy (BLE), the system enables seamless and secure attendance marking for students while providing real-time analytics and reporting capabilities for teachers and administrators.
 
+[![License](LICENSE)]
+
 ## Key Features
 
 ### For Students
