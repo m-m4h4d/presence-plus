@@ -336,7 +336,7 @@ class AttendanceService {
     ]);
 
     // Convert to CSV string
-    String csv = const ListToCsvConverter().convert(csvData);
+    String csv = const CsvEncoder().convert(csvData);
 
     // Save to file
     final directory = await getApplicationDocumentsDirectory();
@@ -348,11 +348,13 @@ class AttendanceService {
 
     // Share file if requested
     if (shareFile) {
-      await Share.shareXFiles(
-        [XFile(filePath)],
-        subject: 'Attendance Report - ${session.className} ${session.section}',
-        text:
-            'Attendance report for ${session.className} (${session.section}) on ${DateFormat('yyyy-MM-dd').format(session.startTime)}',
+      await SharePlus.instance.share(
+        ShareParams(
+          files: [XFile(filePath)],
+          subject: 'Attendance Report - ${session.className} ${session.section}',
+          text:
+              'Attendance report for ${session.className} (${session.section}) on ${DateFormat('yyyy-MM-dd').format(session.startTime)}',
+        ),
       );
     }
 
@@ -433,7 +435,7 @@ class AttendanceService {
     }
 
     // Convert to CSV string
-    String csv = const ListToCsvConverter().convert(csvData);
+    String csv = const CsvEncoder().convert(csvData);
 
     // Save to file
     final directory = await getApplicationDocumentsDirectory();
@@ -445,12 +447,14 @@ class AttendanceService {
 
     // Share file if requested
     if (shareFile) {
-      await Share.shareXFiles(
-        [XFile(filePath)],
-        subject:
-            'Attendance History - ${firstSession.className} ${firstSession.section}',
-        text:
-            'Complete attendance history for ${firstSession.className} (${firstSession.section})',
+      await SharePlus.instance.share(
+        ShareParams(
+          files: [XFile(filePath)],
+          subject:
+              'Attendance History - ${firstSession.className} ${firstSession.section}',
+          text:
+              'Complete attendance history for ${firstSession.className} (${firstSession.section})',
+        ),
       );
     }
 

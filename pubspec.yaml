@@ -34,23 +34,23 @@ dependencies:
   # The following adds the Cupertino Icons font to your application.
   # Use with the CupertinoIcons class for iOS style icons.
   cupertino_icons: ^1.0.8
-  flutter_blue_plus: ^1.35.4
-  flutter_ble_peripheral: ^1.2.6
-  permission_handler: ^11.3.1
+  flutter_blue_plus: ^2.3.3
+  flutter_ble_peripheral: ^2.1.0
+  permission_handler: ^12.0.1
   sqflite: ^2.3.0
   path: ^1.8.3
-  csv: ^5.0.2
-  share_plus: ^7.2.1
-  intl: ^0.18.1
+  csv: ^8.0.0
+  share_plus: ^13.1.0
+  intl: ^0.20.2
   path_provider: ^2.1.1
-  firebase_core: ^3.8.1
-  firebase_auth: ^5.3.4
-  cloud_firestore: ^5.5.2
-  firebase_storage: ^12.3.6
+  firebase_core: ^4.9.0
+  firebase_auth: ^6.5.1
+  cloud_firestore: ^6.4.1
+  firebase_storage: ^13.4.1
   image_picker: ^1.0.7
   provider: ^6.1.5+1
   shared_preferences: ^2.5.5
-  universal_ble: ^1.2.0
+  universal_ble: ^2.0.2
   uuid: ^4.5.3
   crypto: ^3.0.6
 
@@ -64,8 +64,8 @@ dev_dependencies:
   # activated in the `analysis_options.yaml` file located at the root of your
   # package. See that file for information about deactivating specific lint
   # rules and activating additional ones.
-  flutter_lints: ^5.0.0
-  flutter_launcher_icons: ^0.13.1
+  flutter_lints: ^6.0.0
+  flutter_launcher_icons: ^0.14.4
 
 # For information on the generic Dart part of this file, see the
 # following page: https://dart.dev/tools/pub/pubspec
