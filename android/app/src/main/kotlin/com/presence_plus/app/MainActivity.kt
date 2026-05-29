@@ -1,4 +1,4 @@
-package com.example.bluetooth_attendance
+package com.presence_plus.app
 
 import android.bluetooth.*
 import android.bluetooth.le.*
@@ -11,7 +11,7 @@ import io.flutter.plugin.common.MethodChannel
 class MainActivity : FlutterActivity() {
 
     private val ADVERTISER_CHANNEL = "ble_advertiser"
-    private val BLUETOOTH_CHANNEL = "com.example.bluetooth_attendance/bluetooth"
+    private val BLUETOOTH_CHANNEL = "com.presence_plus.app/bluetooth"
     private val TAG = "MainActivity"
     private val CHANNEL = "ble_advertiser"
     private var advertiser: BluetoothLeAdvertiser? = null
